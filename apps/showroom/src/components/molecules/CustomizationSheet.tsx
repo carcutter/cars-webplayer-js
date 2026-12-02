@@ -50,6 +50,12 @@ const getCategoriesFilterValues = (categoriesFilter: string) => {
   return categoriesFilter.split("|").filter(Boolean);
 };
 
+/** The patterns of a categories filter ("exterior*"), not plain categories */
+const getCategoryPatterns = (categoriesFilter: string) =>
+  getCategoriesFilterValues(categoriesFilter).filter(filter =>
+    filter.includes("*")
+  );
+
 const linkClassName =
   "w-fit text-sm leading-snug font-medium underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:underline focus-visible:outline-none";
 
@@ -191,14 +197,6 @@ const CustomizationSheet: React.FC<Props> = ({
 
   const isCustomColor = !!customColorStyle;
   const selectedCategoryFilters = getCategoriesFilterValues(categoriesFilter);
-  // The composition's categories, and the patterns ("exterior*") a link may
-  // hold: each can be unticked
-  const categoryOptions = [
-    ...categoryFilterOptions,
-    ...selectedCategoryFilters
-      .filter(filter => filter.includes("*"))
-      .map(pattern => ({ value: pattern, label: pattern })),
-  ];
 
   const toggleCategoryFilter = (
     categoryFilter: string,
@@ -223,6 +221,20 @@ const CustomizationSheet: React.FC<Props> = ({
   // but Done puts back the customization it was opened with
   const [isOpen, setIsOpen] = useState(false);
   const openedWith = useRef<Customization | null>(null);
+  const [openedWithPatterns, setOpenedWithPatterns] = useState<string[]>([]);
+
+  // The composition's categories, and the patterns ("exterior*") a link may
+  // hold: each can be unticked, and ticked again while the sheet is open
+  const categoryPatterns = [
+    ...new Set([
+      ...openedWithPatterns,
+      ...getCategoryPatterns(categoriesFilter),
+    ]),
+  ];
+  const categoryOptions = [
+    ...categoryFilterOptions,
+    ...categoryPatterns.map(pattern => ({ value: pattern, label: pattern })),
+  ];
 
   const cancel = () => {
     if (openedWith.current) {
@@ -235,6 +247,9 @@ const CustomizationSheet: React.FC<Props> = ({
   const onOpenChange = (open: boolean) => {
     if (open) {
       openedWith.current = customization;
+      setOpenedWithPatterns(
+        getCategoryPatterns(customization.categoriesFilter)
+      );
       setIsOpen(true);
     } else {
       // Escape, a click outside, the close button

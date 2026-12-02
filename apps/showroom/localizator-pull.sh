@@ -52,7 +52,8 @@ for lang in $LANG_CODES; do
     # back as English (`export_empty_as=main`)
     # Into a temporary file first: a download cut short must not leave the
     # catalogue half-written
-    TMP_FILE="$LOCALES_DIR/.$lang.json.tmp"
+    # (its own per run: two pulls at once must not write the same file)
+    TMP_FILE=$(mktemp "$LOCALES_DIR/.$lang.json.XXXXXX")
     if ! curl -sSf "$PROJECT_URL/files/download?lang_codes=$lang&type=json&export_empty_as=main&nested=true" \
         -H "X-Api-Token: $LOCALIZATOR_TOKEN" \
         -o "$TMP_FILE"; then
