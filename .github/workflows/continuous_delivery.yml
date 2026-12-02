@@ -96,3 +96,41 @@ jobs:
           AWS_REGION: "eu-west-1"
           SOURCE_DIR: "artifacts"
           DEST_DIR: "libs/web-player/v3/"
+
+  showroom:
+    name: showroom
+    runs-on: ubuntu-latest
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_ACCESS_SECRET_KEY }}
+      AWS_DEFAULT_REGION: "eu-west-1"
+      DEST: "s3://cloud.car-cutter.com/web-player/v3"
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: "main"
+          fetch-depth: 0
+          fetch-tags: true
+
+      # Builds every package, the showroom included (apps/showroom/dist)
+      - name: Prepare delivery
+        uses: ./.github/actions/prepare_delivery
+
+      # Hashed assets first, then index.html, so that the page never points to
+      # files not uploaded yet. No --delete: the folder holds files of the
+      # previous builds, which pages still open may load.
+      - name: Upload the showroom to S3
+        shell: bash
+        run: |
+          aws s3 sync apps/showroom/dist/assets "$DEST/assets" \
+            --cache-control "public, max-age=31536000, immutable"
+          aws s3 cp apps/showroom/dist/index.html "$DEST/index.html" \
+            --cache-control "no-cache"
+
+      - name: Invalidate the showroom's page on CloudFront
+        shell: bash
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id E2SS8VQQ8YA7F5 \
+            --paths "/web-player/v3/index.html"
