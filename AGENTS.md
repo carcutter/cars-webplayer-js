@@ -46,7 +46,7 @@ pnpm run ci                    # frozen install + syncpack lint + build + lint, 
 | `packages/demo`                                    | Shared code of the demo apps: themes, ports, event log                                                                                   |
 | `apps/demo-*`                                      | One demo per wrapper, on the built packages                                                                                              |
 | `apps/e2e`                                         | Playwright tests of the demos, the CDN files and the consumer apps                                                                       |
-| `apps/showroom`                                    | Internal showroom app (React wrapper, its own Tailwind)                                                                                  |
+| `apps/showroom`                                    | Internal showroom app (React wrapper, its own Tailwind, translated: `src/i18n`, Localizator)                                             |
 | `apps/docs`                                        | User documentation (Docusaurus, GitHub Pages)                                                                                            |
 | `consumers/`                                       | Minimal client apps (outside the workspace), installed from packed tarballs by `scripts/consumer-test.js`                                |
 

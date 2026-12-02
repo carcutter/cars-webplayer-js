@@ -1,0 +1,119 @@
+{
+  "changeVehicle": {
+    "actions": {
+      "apply": "Toepassen",
+      "cancel": "Annuleren"
+    },
+    "fields": {
+      "customer": "Klant",
+      "id": "ID"
+    },
+    "placeholders": {
+      "customer": "Voer het token of de ID van de klant in",
+      "id": "Voer de voertuig-ID in"
+    },
+    "subtitle": "Laad een ander voertuig in de showroom.",
+    "title": "Ander voertuig"
+  },
+  "common": {
+    "actions": {
+      "close": "Sluiten"
+    },
+    "hints": {
+      "scrollForMore": "Scroll voor meer"
+    }
+  },
+  "customization": {
+    "actions": {
+      "cancel": "Annuleren",
+      "done": "Klaar",
+      "reset": "Standaardwaarden herstellen"
+    },
+    "colors": {
+      "black": "Zwart",
+      "blue": "Blauw",
+      "custom": "Aangepast",
+      "gray": "Grijs",
+      "green": "Groen",
+      "yellow": "Geel"
+    },
+    "empty": {
+      "categories": "Geen categorieën beschikbaar voor deze compositie."
+    },
+    "extras": {
+      "customIcons": "Aangepaste iconen",
+      "customMedias": "Aangepaste media"
+    },
+    "fields": {
+      "color": "Kleur",
+      "dealer": "Dealer",
+      "extras": "Extra’s",
+      "product": "Product",
+      "radius": "Afronding"
+    },
+    "placeholders": {
+      "dealer": "Voer de naam van de dealer in",
+      "product": "Voer de productnaam in"
+    },
+    "sections": {
+      "appearance": "Weergave",
+      "content": "Inhoud",
+      "loading": "Laden",
+      "player": "Speler",
+      "showroom": "Showroom"
+    },
+    "subtitle": "Pas de instellingen van de showroom en de WebPlayer aan.",
+    "title": "Aanpassen"
+  },
+  "footer": {
+    "copyright": "© {{year}} CarCutter Showroom",
+    "poweredBy": "Mogelijk gemaakt door"
+  },
+  "header": {
+    "actions": {
+      "changeVehicle": "Ander voertuig",
+      "customize": "Aanpassen",
+      "darkTheme": "Overschakelen naar donker thema",
+      "lightTheme": "Overschakelen naar licht thema"
+    }
+  },
+  "share": {
+    "a11y": {
+      "copy": "Link naar deze pagina kopiëren"
+    },
+    "actions": {
+      "share": "Delen"
+    },
+    "dialogs": {
+      "copyLink": "Kopieer deze link"
+    },
+    "status": {
+      "copied": "Gekopieerd!"
+    }
+  },
+  "webPlayer": {
+    "extendBehavior": {
+      "event": "Gebeurtenis",
+      "fullScreen": "Volledig scherm",
+      "none": "Geen"
+    },
+    "mediaLoadStrategy": {
+      "balanced": "Gebalanceerd",
+      "quality": "Kwaliteit",
+      "speed": "Snelheid"
+    },
+    "properties": {
+      "autoLoad360": "360 automatisch laden",
+      "autoLoadInterior360": "Interieur-360 automatisch laden",
+      "categoriesFilter": "Categoriefilter",
+      "demoSpin": "Demo-rotatie",
+      "extendBehavior": "Gedrag bij uitvergroten",
+      "forceTopNav": "Navigatie bovenaan forceren",
+      "hideCategoriesNav": "Categorienavigatie verbergen",
+      "infiniteCarrousel": "Oneindige carrousel",
+      "integration": "Integratie",
+      "mediaLoadStrategy": "Laadstrategie voor media",
+      "permanentGallery": "Galerij altijd tonen"
+    }
+  }
+}

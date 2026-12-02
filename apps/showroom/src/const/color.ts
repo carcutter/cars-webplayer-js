@@ -1,3 +1,5 @@
+import type { TFunction } from "i18next";
+
 export const COLOR_LIST = [
   "blue",
   "black",
@@ -14,18 +16,23 @@ export const isColor = (color: string): color is Color =>
 
 const colorsInfos: Record<
   Color,
-  { pretty: string; className: `ui-${string}`; hex: `#${string}` }
+  { className: `ui-${string}`; hex: `#${string}` }
 > = {
-  blue: { pretty: "Blue", className: "ui-blue", hex: "#0a84ff" },
-  green: { pretty: "Green", className: "ui-green", hex: "#30b05a" },
-  yellow: { pretty: "Yellow", className: "ui-yellow", hex: "#f3b200" },
-  black: { pretty: "Black", className: "ui-black", hex: "#111827" },
-  // orange: { pretty: "Orange", className: "ui-orange" },
-  gray: { pretty: "Gray", className: "ui-gray", hex: "#6b7280" },
+  blue: { className: "ui-blue", hex: "#0a84ff" },
+  green: { className: "ui-green", hex: "#30b05a" },
+  yellow: { className: "ui-yellow", hex: "#f3b200" },
+  black: { className: "ui-black", hex: "#111827" },
+  // orange: { className: "ui-orange" },
+  gray: { className: "ui-gray", hex: "#6b7280" },
 };
 
-export const colorToPretty = (color: Color): string =>
-  colorsInfos[color].pretty;
+export const getColorLabels = (t: TFunction): Record<Color, string> => ({
+  blue: t("customization.colors.blue", "Blue"),
+  green: t("customization.colors.green", "Green"),
+  yellow: t("customization.colors.yellow", "Yellow"),
+  black: t("customization.colors.black", "Black"),
+  gray: t("customization.colors.gray", "Gray"),
+});
 
 export const colorToClassName = (color: Color): `ui-${string}` =>
   colorsInfos[color].className;

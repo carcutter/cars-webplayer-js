@@ -2,63 +2,58 @@ import { forwardRef } from "react";
 
 import { cn } from "../../utils/style";
 
-type Variant = "fill" | "outline" | "ghost";
-type Color = "primary" | "foreground";
-type Size = "sm" | "md";
+type Variant = "default" | "outline" | "secondary" | "ghost" | "link";
+/**
+ * "collapsible": a square icon button in a container (`@container`) narrower
+ * than 42rem, its label kept for screen readers
+ */
+type Size = "default" | "sm" | "icon" | "icon-sm" | "collapsible";
 
 export type ButtonProps = React.ComponentPropsWithoutRef<"button"> & {
   variant?: Variant;
-  color?: Color;
   size?: Size;
 };
 
-const coloredVariantClassNames: Record<Variant, Record<Color, string>> = {
-  fill: {
-    primary: "bg-primary text-primary-foreground hover:opacity-80",
-    foreground: "bg-foreground text-background hover:opacity-80",
-  },
-  outline: {
-    primary: "border border-primary text-primary hover:bg-primary/10",
-    foreground:
-      "border border-foreground text-foreground hover:bg-foreground/10",
-  },
-  ghost: {
-    primary: "text-primary hover:bg-primary/10",
-    foreground: "text-foreground hover:bg-foreground/10",
-  },
+const variantClassNames: Record<Variant, string> = {
+  default: "bg-primary text-primary-foreground hover:bg-primary/80",
+  outline: "border-border bg-background hover:bg-muted hover:text-foreground",
+  secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+  ghost: "hover:bg-muted hover:text-foreground",
+  link: "text-primary underline-offset-4 hover:underline",
 };
 
 const sizeClassNames: Record<Size, string> = {
-  sm: "h-7 px-1.5 text-xs sm:h-8 sm:px-2 sm:text-sm rounded-ui",
-  md: "h-8 px-2 text-sm sm:h-10 sm:px-4 sm:text-base rounded-ui-md",
+  default:
+    "h-8 gap-1.5 px-2.5 has-[>svg:first-child]:pl-2 has-[>svg:last-child]:pr-2 rounded-ui-lg",
+  sm: "h-7 gap-1 px-2.5 text-[0.8rem] has-[>svg:first-child]:pl-1.5 has-[>svg:last-child]:pr-1.5 rounded-ui-md [&_svg]:size-3.5",
+  icon: "size-8 rounded-ui-lg",
+  collapsible:
+    "h-8 gap-1.5 rounded-ui-lg @max-2xl:w-8 @max-2xl:px-0 @2xl:px-2.5 @2xl:has-[>svg:first-child]:pl-2 @2xl:has-[>svg:last-child]:pr-2",
+  "icon-sm": "size-7 rounded-ui-md",
 };
 
-const getButtonClassName = ({
-  variant = "fill",
-  size = "md",
-  color = "primary",
-}: ButtonProps) => {
-  const baseClassName =
-    "flex items-center justify-center gap-x-1.5 transition-all disabled:opacity-60 sm:gap-x-2";
-  const coloredVariantClassName = coloredVariantClassNames[variant][color];
-  const sizeClassName = sizeClassNames[size];
-
-  return cn(baseClassName, coloredVariantClassName, sizeClassName);
-};
+export const getButtonClassName = ({
+  variant = "default",
+  size = "default",
+}: Pick<ButtonProps, "variant" | "size"> = {}) =>
+  cn(
+    "inline-flex shrink-0 items-center justify-center border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none",
+    "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:translate-y-px disabled:pointer-events-none disabled:opacity-50",
+    "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+    variantClassNames[variant],
+    sizeClassNames[size]
+  );
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, color, ...props }, ref) => {
-    const buttonClassName = getButtonClassName({
-      variant,
-      size,
-      color,
-    });
-
-    return (
-      <button ref={ref} className={cn(buttonClassName, className)} {...props} />
-    );
-  }
+  ({ className, variant, size, type = "button", ...props }, ref) => (
+    <button
+      ref={ref}
+      type={type}
+      className={cn(getButtonClassName({ variant, size }), className)}
+      {...props}
+    />
+  )
 );
 Button.displayName = "Button";
 
-export { Button, getButtonClassName };
+export { Button };

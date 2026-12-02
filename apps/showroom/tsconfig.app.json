@@ -1,5 +1,8 @@
 {
   "extends": "@car-cutter/typescript-config/react.json",
 
+  // The catalogues of src/locales
+  "compilerOptions": { "resolveJsonModule": true },
+
   "include": ["src"]
 }
