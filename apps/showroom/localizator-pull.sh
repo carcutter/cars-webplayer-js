@@ -50,8 +50,16 @@ for lang in $LANG_CODES; do
 
     # `nested=true`: the app reads keys as a tree under "."; empty values come
     # back as English (`export_empty_as=main`)
-    curl -sSf "$PROJECT_URL/files/download?lang_codes=$lang&type=json&export_empty_as=main&nested=true" \
+    # Into a temporary file first: a download cut short must not leave the
+    # catalogue half-written
+    TMP_FILE="$LOCALES_DIR/.$lang.json.tmp"
+    if ! curl -sSf "$PROJECT_URL/files/download?lang_codes=$lang&type=json&export_empty_as=main&nested=true" \
         -H "X-Api-Token: $LOCALIZATOR_TOKEN" \
-        -o "$LOCALES_DIR/$lang.json"
+        -o "$TMP_FILE"; then
+        rm -f "$TMP_FILE"
+        echo "!!! Download failed for '$lang': its catalogue is kept as it was." >&2
+        exit 1
+    fi
+    mv "$TMP_FILE" "$LOCALES_DIR/$lang.json"
     echo "Downloaded '$lang'"
 done

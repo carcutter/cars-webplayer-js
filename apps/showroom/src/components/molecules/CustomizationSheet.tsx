@@ -191,6 +191,14 @@ const CustomizationSheet: React.FC<Props> = ({
 
   const isCustomColor = !!customColorStyle;
   const selectedCategoryFilters = getCategoriesFilterValues(categoriesFilter);
+  // The composition's categories, and the patterns ("exterior*") a link may
+  // hold: each can be unticked
+  const categoryOptions = [
+    ...categoryFilterOptions,
+    ...selectedCategoryFilters
+      .filter(filter => filter.includes("*"))
+      .map(pattern => ({ value: pattern, label: pattern })),
+  ];
 
   const toggleCategoryFilter = (
     categoryFilter: string,
@@ -495,7 +503,7 @@ const CustomizationSheet: React.FC<Props> = ({
                   label={propertyLabels["categories-filter"]}
                 />
                 <div className="flex flex-col gap-3">
-                  {categoryFilterOptions.map(({ value, label }) => (
+                  {categoryOptions.map(({ value, label }) => (
                     <div key={value} className="flex items-center gap-2">
                       <Checkbox
                         id={`categoriesFilter-${value}`}
