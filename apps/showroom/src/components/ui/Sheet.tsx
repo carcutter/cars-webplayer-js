@@ -32,8 +32,7 @@ const SheetContent = forwardRef<
 
   return (
     <DialogPrimitive.Portal>
-      {/* Light, no blur: the player beside it is the live preview */}
-      <DialogOverlay className="bg-black/5 supports-backdrop-filter:backdrop-blur-none" />
+      <DialogOverlay />
       <DialogPrimitive.Content
         ref={ref}
         className={cn(
