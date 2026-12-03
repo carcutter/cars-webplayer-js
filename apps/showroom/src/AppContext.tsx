@@ -1,4 +1,10 @@
-import { createContext, useCallback, useContext, useMemo } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+} from "react";
 
 import { isColor } from "./const/color";
 import {
@@ -9,7 +15,7 @@ import {
   DEFAULT_WITH_CUSTOM_ICONS,
   DEFAULT_WITH_CUSTOM_MEDIAS,
 } from "./const/default";
-import { type Radius } from "./const/radius";
+import { RADIUS_LIST, type Radius } from "./const/radius";
 import {
   DEFAULT_AUTO_LOAD_360,
   DEFAULT_AUTO_LOAD_INTERIOR_360,
@@ -22,19 +28,61 @@ import {
   DEFAULT_INTEGRATION,
   DEFAULT_MEDIA_LOAD_STRATEGY,
   DEFAULT_PERMANENT_GALLERY,
+  EXTEND_BEHAVIOR_VALUES,
   type ExtendBehavior,
+  MEDIA_LOAD_STRATEGY_VALUES,
   type MediaLoadStrategy,
 } from "./const/webplayer";
 import { useSearchParam } from "./hooks/useSearchParam";
-import { hexToHSL } from "./utils/style";
+import { toCustomerToken } from "./utils/customer";
+import { hexToHSL, isHexColor } from "./utils/style";
+
+/** What the Customization sheet sets: everything but the vehicle */
+export type Customization = {
+  dealer: string;
+  product: string;
+  permanentGallery: boolean;
+  hideCategoriesNav: boolean;
+  forceTopNav: boolean;
+  categoriesFilter: string;
+  mediaLoadStrategy: MediaLoadStrategy;
+  integration: boolean;
+  infiniteCarrousel: boolean;
+  autoLoad360: boolean;
+  autoLoadInterior360: boolean;
+  withCustomMedias: boolean;
+  withCustomIcons: boolean;
+  demoSpin: boolean;
+  extendBehavior: ExtendBehavior;
+  color: string;
+  radius: Radius;
+};
+
+const DEFAULT_CUSTOMIZATION: Customization = {
+  dealer: "",
+  product: "",
+  permanentGallery: DEFAULT_PERMANENT_GALLERY,
+  hideCategoriesNav: DEFAULT_HIDE_CATEGORIES_NAV,
+  forceTopNav: DEFAULT_FORCE_TOP_NAV,
+  categoriesFilter: DEFAULT_CATEGORIES_FILTER,
+  mediaLoadStrategy: DEFAULT_MEDIA_LOAD_STRATEGY,
+  integration: DEFAULT_INTEGRATION,
+  infiniteCarrousel: DEFAULT_INFINITE_CARROUSEL,
+  autoLoad360: DEFAULT_AUTO_LOAD_360,
+  autoLoadInterior360: DEFAULT_AUTO_LOAD_INTERIOR_360,
+  withCustomMedias: DEFAULT_WITH_CUSTOM_MEDIAS,
+  withCustomIcons: DEFAULT_WITH_CUSTOM_ICONS,
+  demoSpin: DEFAULT_DEMO_SPIN,
+  extendBehavior: DEFAULT_EXTEND_BEHAVIOR,
+  color: DEFAULT_COLOR,
+  radius: DEFAULT_RADIUS,
+};
 
 type ContextType = {
   customer: string;
   setCustomer: (customer: string) => void;
-  isDefaultCustomer: boolean;
   id: string;
   setId: (id: string) => void;
-  isDefaultId: boolean;
 
   dealer: string;
   setDealer: (dealer: string) => void;
@@ -67,7 +115,10 @@ type ContextType = {
   setDemoSpin: (demoSpin: boolean) => void;
   extendBehavior: ExtendBehavior;
   setExtendBehavior: (extendBehavior: ExtendBehavior) => void;
-  resetWebPlayerProps: () => void;
+  /** The current customization, e.g. to put it back after a change (Cancel) */
+  customization: Customization;
+  applyCustomization: (customization: Customization) => void;
+  resetCustomization: () => void;
 
   color: string;
   setColor: (color: string) => void;
@@ -92,11 +143,23 @@ export const useAppContext = () => {
 const AppContextProvider: React.FC<React.PropsWithChildren> = ({
   children,
 }) => {
-  const [customer, setCustomer, isDefaultCustomer] = useSearchParam(
+  const [customerParam, setCustomer] = useSearchParam(
     "customer",
     DEFAULT_CUSTOMER
   );
-  const [id, setId, isDefaultId] = useSearchParam("id", DEFAULT_ID);
+  // A link may hold the customer's ID rather than its token
+  const customer = useMemo(
+    () => toCustomerToken(customerParam),
+    [customerParam]
+  );
+
+  // The ID leaves the address (and the links shared from it): the token only
+  useEffect(() => {
+    if (customerParam !== customer) {
+      setCustomer(customer);
+    }
+  }, [customer, customerParam, setCustomer]);
+  const [id, setId] = useSearchParam("id", DEFAULT_ID);
 
   const [dealer, setDealer] = useSearchParam("dealer");
   const [product, setProduct] = useSearchParam("product");
@@ -117,11 +180,17 @@ const AppContextProvider: React.FC<React.PropsWithChildren> = ({
     "categoriesFilter",
     DEFAULT_CATEGORIES_FILTER
   );
-  const [mediaLoadStrategy, setMediaLoadStrategy] =
+  const [mediaLoadStrategyParam, setMediaLoadStrategy] =
     useSearchParam<MediaLoadStrategy>(
       "mediaLoadStrategy",
       DEFAULT_MEDIA_LOAD_STRATEGY
     );
+  // As `color` and `radius` below: an unknown value in a link is ignored
+  const mediaLoadStrategy = MEDIA_LOAD_STRATEGY_VALUES.includes(
+    mediaLoadStrategyParam
+  )
+    ? mediaLoadStrategyParam
+    : DEFAULT_MEDIA_LOAD_STRATEGY;
   const [integration, setIntegration] = useSearchParam<boolean>(
     "integration",
     DEFAULT_INTEGRATION
@@ -150,12 +219,20 @@ const AppContextProvider: React.FC<React.PropsWithChildren> = ({
     "demoSpin",
     DEFAULT_DEMO_SPIN
   );
-  const [extendBehavior, setExtendBehavior] = useSearchParam<ExtendBehavior>(
-    "extendBehavior",
-    DEFAULT_EXTEND_BEHAVIOR
-  );
+  const [extendBehaviorParam, setExtendBehavior] =
+    useSearchParam<ExtendBehavior>("extendBehavior", DEFAULT_EXTEND_BEHAVIOR);
+  const extendBehavior = EXTEND_BEHAVIOR_VALUES.includes(extendBehaviorParam)
+    ? extendBehaviorParam
+    : DEFAULT_EXTEND_BEHAVIOR;
 
-  const [color, setColor] = useSearchParam<string>("color", DEFAULT_COLOR);
+  const [colorParam, setColor] = useSearchParam<string>("color", DEFAULT_COLOR);
+  // A preset or a "#rrggbb": anything else in a (hand-edited) link is ignored
+  const color = isColor(colorParam)
+    ? colorParam
+    : isHexColor(colorParam)
+      ? // "#rrggbb", as the colour input reads it
+        `#${colorParam.replace(/^#/, "")}`.toLowerCase()
+      : DEFAULT_COLOR;
   const customColorStyle = useMemo(() => {
     const isCustomColor = !isColor(color);
 
@@ -167,50 +244,139 @@ const AppContextProvider: React.FC<React.PropsWithChildren> = ({
 
     const cssColor = `${hsl.h} ${hsl.s}% ${hsl.l}%`;
 
-    return { "--primary": cssColor } as React.CSSProperties;
+    // Dark text on a light colour, as the yellow preset has
+    return {
+      "--primary": cssColor,
+      "--primary-foreground": hsl.l > 65 ? "0 0% 3.9%" : "0 0% 100%",
+    } as React.CSSProperties;
   }, [color]);
 
-  const [radius, setRadius] = useSearchParam("radius", DEFAULT_RADIUS);
+  const [radiusParam, setRadius] = useSearchParam<Radius>(
+    "radius",
+    DEFAULT_RADIUS
+  );
+  const radius = RADIUS_LIST.includes(radiusParam)
+    ? radiusParam
+    : DEFAULT_RADIUS;
 
-  const resetWebPlayerProps = useCallback(() => {
-    setPermanentGallery(DEFAULT_PERMANENT_GALLERY);
-    setHideCategoriesNav(DEFAULT_HIDE_CATEGORIES_NAV);
-    setForceTopNav(DEFAULT_FORCE_TOP_NAV);
-    setCategoriesFilter(DEFAULT_CATEGORIES_FILTER);
-    setMediaLoadStrategy(DEFAULT_MEDIA_LOAD_STRATEGY);
-    setIntegration(DEFAULT_INTEGRATION);
-    setInfiniteCarrousel(DEFAULT_INFINITE_CARROUSEL);
-    setAutoLoad360(DEFAULT_AUTO_LOAD_360);
-    setAutoLoadInterior360(DEFAULT_AUTO_LOAD_INTERIOR_360);
-    setDemoSpin(DEFAULT_DEMO_SPIN);
-    setExtendBehavior(DEFAULT_EXTEND_BEHAVIOR);
-    setColor(DEFAULT_COLOR);
-    setRadius(DEFAULT_RADIUS);
+  // A value the link had wrong leaves it too: Share would pass it on
+  useEffect(() => {
+    if (colorParam !== color) setColor(color);
+    if (radiusParam !== radius) setRadius(radius);
+    if (extendBehaviorParam !== extendBehavior)
+      setExtendBehavior(extendBehavior);
+    if (mediaLoadStrategyParam !== mediaLoadStrategy) {
+      setMediaLoadStrategy(mediaLoadStrategy);
+    }
   }, [
-    setAutoLoad360,
-    setAutoLoadInterior360,
-    setCategoriesFilter,
+    color,
+    colorParam,
+    extendBehavior,
+    extendBehaviorParam,
+    mediaLoadStrategy,
+    mediaLoadStrategyParam,
+    radius,
+    radiusParam,
     setColor,
-    setDemoSpin,
     setExtendBehavior,
-    setForceTopNav,
-    setHideCategoriesNav,
-    setInfiniteCarrousel,
-    setIntegration,
     setMediaLoadStrategy,
-    setPermanentGallery,
     setRadius,
   ]);
+
+  const customization: Customization = useMemo(
+    () => ({
+      dealer,
+      product,
+      permanentGallery,
+      hideCategoriesNav,
+      forceTopNav,
+      categoriesFilter,
+      mediaLoadStrategy,
+      integration,
+      infiniteCarrousel,
+      autoLoad360,
+      autoLoadInterior360,
+      withCustomMedias,
+      withCustomIcons,
+      demoSpin,
+      extendBehavior,
+      color,
+      radius,
+    }),
+    [
+      dealer,
+      product,
+      permanentGallery,
+      hideCategoriesNav,
+      forceTopNav,
+      categoriesFilter,
+      mediaLoadStrategy,
+      integration,
+      infiniteCarrousel,
+      autoLoad360,
+      autoLoadInterior360,
+      withCustomMedias,
+      withCustomIcons,
+      demoSpin,
+      extendBehavior,
+      color,
+      radius,
+    ]
+  );
+
+  const applyCustomization = useCallback(
+    (values: Customization) => {
+      setDealer(values.dealer);
+      setProduct(values.product);
+      setPermanentGallery(values.permanentGallery);
+      setHideCategoriesNav(values.hideCategoriesNav);
+      setForceTopNav(values.forceTopNav);
+      setCategoriesFilter(values.categoriesFilter);
+      setMediaLoadStrategy(values.mediaLoadStrategy);
+      setIntegration(values.integration);
+      setInfiniteCarrousel(values.infiniteCarrousel);
+      setAutoLoad360(values.autoLoad360);
+      setAutoLoadInterior360(values.autoLoadInterior360);
+      setWithCustomMedias(values.withCustomMedias);
+      setWithCustomIcons(values.withCustomIcons);
+      setDemoSpin(values.demoSpin);
+      setExtendBehavior(values.extendBehavior);
+      setColor(values.color);
+      setRadius(values.radius);
+    },
+    [
+      setDealer,
+      setProduct,
+      setPermanentGallery,
+      setHideCategoriesNav,
+      setForceTopNav,
+      setCategoriesFilter,
+      setMediaLoadStrategy,
+      setIntegration,
+      setInfiniteCarrousel,
+      setAutoLoad360,
+      setAutoLoadInterior360,
+      setWithCustomMedias,
+      setWithCustomIcons,
+      setDemoSpin,
+      setExtendBehavior,
+      setColor,
+      setRadius,
+    ]
+  );
+
+  const resetCustomization = useCallback(
+    () => applyCustomization(DEFAULT_CUSTOMIZATION),
+    [applyCustomization]
+  );
 
   return (
     <AppContext.Provider
       value={{
         customer,
         setCustomer,
-        isDefaultCustomer,
         id,
         setId,
-        isDefaultId,
 
         dealer,
         setDealer,
@@ -243,7 +409,9 @@ const AppContextProvider: React.FC<React.PropsWithChildren> = ({
         setDemoSpin,
         extendBehavior,
         setExtendBehavior,
-        resetWebPlayerProps,
+        customization,
+        applyCustomization,
+        resetCustomization,
 
         color,
         setColor,

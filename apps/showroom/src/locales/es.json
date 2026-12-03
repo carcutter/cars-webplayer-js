@@ -1,0 +1,119 @@
+{
+  "changeVehicle": {
+    "actions": {
+      "apply": "Aplicar",
+      "cancel": "Cancelar"
+    },
+    "fields": {
+      "customer": "Cliente",
+      "id": "ID"
+    },
+    "placeholders": {
+      "customer": "Introduce el token o el ID del cliente",
+      "id": "Introduce el ID del vehículo"
+    },
+    "subtitle": "Carga otro vehículo en el showroom.",
+    "title": "Cambiar vehículo"
+  },
+  "common": {
+    "actions": {
+      "close": "Cerrar"
+    },
+    "hints": {
+      "scrollForMore": "Desplázate para ver más"
+    }
+  },
+  "customization": {
+    "actions": {
+      "cancel": "Cancelar",
+      "done": "Listo",
+      "reset": "Restablecer valores predeterminados"
+    },
+    "colors": {
+      "black": "Negro",
+      "blue": "Azul",
+      "custom": "Personalizado",
+      "gray": "Gris",
+      "green": "Verde",
+      "yellow": "Amarillo"
+    },
+    "empty": {
+      "categories": "No hay categorías disponibles para esta composición."
+    },
+    "extras": {
+      "customIcons": "Iconos personalizados",
+      "customMedias": "Medios personalizados"
+    },
+    "fields": {
+      "color": "Color",
+      "dealer": "Concesionario",
+      "extras": "Extras",
+      "product": "Producto",
+      "radius": "Radio"
+    },
+    "placeholders": {
+      "dealer": "Introduce el nombre del concesionario",
+      "product": "Introduce el nombre del producto"
+    },
+    "sections": {
+      "appearance": "Apariencia",
+      "content": "Contenido",
+      "loading": "Carga",
+      "player": "Reproductor",
+      "showroom": "Showroom"
+    },
+    "subtitle": "Ajusta la configuración del showroom y del WebPlayer.",
+    "title": "Personalización"
+  },
+  "footer": {
+    "copyright": "© {{year}} CarCutter Showroom",
+    "poweredBy": "Con la tecnología de"
+  },
+  "header": {
+    "actions": {
+      "changeVehicle": "Cambiar vehículo",
+      "customize": "Personalizar",
+      "darkTheme": "Cambiar al tema oscuro",
+      "lightTheme": "Cambiar al tema claro"
+    }
+  },
+  "share": {
+    "a11y": {
+      "copy": "Copiar el enlace de esta página"
+    },
+    "actions": {
+      "share": "Compartir"
+    },
+    "dialogs": {
+      "copyLink": "Copia este enlace"
+    },
+    "status": {
+      "copied": "¡Copiado!"
+    }
+  },
+  "webPlayer": {
+    "extendBehavior": {
+      "event": "Evento",
+      "fullScreen": "Pantalla completa",
+      "none": "Ninguno"
+    },
+    "mediaLoadStrategy": {
+      "balanced": "Equilibrada",
+      "quality": "Calidad",
+      "speed": "Velocidad"
+    },
+    "properties": {
+      "autoLoad360": "Cargar 360 automáticamente",
+      "autoLoadInterior360": "Cargar 360 interior automáticamente",
+      "categoriesFilter": "Filtro de categorías",
+      "demoSpin": "Giro de demostración",
+      "extendBehavior": "Comportamiento al ampliar",
+      "forceTopNav": "Forzar navegación superior",
+      "hideCategoriesNav": "Ocultar navegación de categorías",
+      "infiniteCarrousel": "Carrusel infinito",
+      "integration": "Integración",
+      "mediaLoadStrategy": "Estrategia de carga de medios",
+      "permanentGallery": "Galería permanente"
+    }
+  }
+}

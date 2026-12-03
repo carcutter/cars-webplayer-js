@@ -1,0 +1,119 @@
+{
+  "changeVehicle": {
+    "actions": {
+      "apply": "Apply",
+      "cancel": "Cancel"
+    },
+    "fields": {
+      "customer": "Customer",
+      "id": "ID"
+    },
+    "placeholders": {
+      "customer": "Enter the customer token or ID",
+      "id": "Enter the vehicle ID"
+    },
+    "subtitle": "Load another vehicle into the showroom.",
+    "title": "Change vehicle"
+  },
+  "common": {
+    "actions": {
+      "close": "Close"
+    },
+    "hints": {
+      "scrollForMore": "Scroll for more"
+    }
+  },
+  "customization": {
+    "actions": {
+      "cancel": "Cancel",
+      "done": "Done",
+      "reset": "Reset to defaults"
+    },
+    "colors": {
+      "black": "Black",
+      "blue": "Blue",
+      "custom": "Custom",
+      "gray": "Gray",
+      "green": "Green",
+      "yellow": "Yellow"
+    },
+    "empty": {
+      "categories": "No categories available for this composition."
+    },
+    "extras": {
+      "customIcons": "Custom icons",
+      "customMedias": "Custom medias"
+    },
+    "fields": {
+      "color": "Color",
+      "dealer": "Dealer",
+      "extras": "Extras",
+      "product": "Product",
+      "radius": "Radius"
+    },
+    "placeholders": {
+      "dealer": "Enter the dealer name",
+      "product": "Enter the product name"
+    },
+    "sections": {
+      "appearance": "Appearance",
+      "content": "Content",
+      "loading": "Loading",
+      "player": "Player",
+      "showroom": "Showroom"
+    },
+    "subtitle": "Adjust showroom and WebPlayer settings.",
+    "title": "Customization"
+  },
+  "footer": {
+    "copyright": "© {{year}} CarCutter Showroom",
+    "poweredBy": "Powered by"
+  },
+  "header": {
+    "actions": {
+      "changeVehicle": "Change vehicle",
+      "customize": "Customize",
+      "darkTheme": "Switch to the dark theme",
+      "lightTheme": "Switch to the light theme"
+    }
+  },
+  "share": {
+    "a11y": {
+      "copy": "Copy the link of this page"
+    },
+    "actions": {
+      "share": "Share"
+    },
+    "dialogs": {
+      "copyLink": "Copy this link"
+    },
+    "status": {
+      "copied": "Copied!"
+    }
+  },
+  "webPlayer": {
+    "extendBehavior": {
+      "event": "Event",
+      "fullScreen": "Full screen",
+      "none": "None"
+    },
+    "mediaLoadStrategy": {
+      "balanced": "Balanced",
+      "quality": "Quality",
+      "speed": "Speed"
+    },
+    "properties": {
+      "autoLoad360": "Auto load 360",
+      "autoLoadInterior360": "Auto load interior 360",
+      "categoriesFilter": "Categories filter",
+      "demoSpin": "Demo spin",
+      "extendBehavior": "Extend behavior",
+      "forceTopNav": "Force top nav",
+      "hideCategoriesNav": "Hide categories nav",
+      "infiniteCarrousel": "Infinite carrousel",
+      "integration": "Integration",
+      "mediaLoadStrategy": "Media load strategy",
+      "permanentGallery": "Permanent gallery"
+    }
+  }
+}

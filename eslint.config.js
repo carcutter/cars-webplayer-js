@@ -7,6 +7,7 @@ import react from "@eslint-react/eslint-plugin";
 import js from "@eslint/js";
 import { defineConfig, globalIgnores } from "eslint/config";
 import prettier from "eslint-config-prettier/flat";
+import i18next from "eslint-plugin-i18next";
 import perfectionist from "eslint-plugin-perfectionist";
 import reactHooks from "eslint-plugin-react-hooks";
 import tailwind from "eslint-plugin-tailwindcss";
@@ -175,6 +176,21 @@ export default defineConfig([
       },
     },
   })),
+  {
+    // The showroom is translated (apps/showroom/src/i18n): its JSX text goes
+    // through t(). Attributes (aria-label, placeholder, title) aren't checked
+    files: filesOf(["apps/showroom"]),
+    plugins: { i18next },
+    rules: {
+      "i18next/no-literal-string": [
+        "error",
+        {
+          mode: "jsx-text-only",
+          message: "Write user-facing text with t(key, English)",
+        },
+      ],
+    },
+  },
   {
     files: filesOf(["packages/core-ui"]),
 

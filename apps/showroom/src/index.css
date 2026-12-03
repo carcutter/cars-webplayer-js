@@ -7,6 +7,8 @@
   --color-*: initial;
   --color-current: currentColor;
   --color-transparent: transparent;
+  --color-black: #000;
+  --color-white: #fff;
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
 
@@ -14,13 +16,28 @@
   --color-primary-foreground: hsl(var(--primary-foreground, var(--background)));
   --color-primary-contrast: hsl(var(--primary-foreground, var(--primary)));
 
-  --color-border: hsl(var(--border));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-popover: hsl(var(--background));
+  --color-popover-foreground: hsl(var(--foreground));
 
-  --radius-ui: var(--ui-radius);
-  --radius-ui-sm: calc(var(--ui-radius) - 2px);
-  --radius-ui-md: calc(var(--ui-radius) + 2px);
-  --radius-ui-lg: calc(var(--ui-radius) + 4px);
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+
+  --radius-ui-sm: calc(var(--ui-radius) * 0.6);
+  --radius-ui-md: calc(var(--ui-radius) * 0.8);
+  --radius-ui-lg: var(--ui-radius);
+  --radius-ui-xl: calc(var(--ui-radius) * 1.4);
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
+
+/* Dark: the `dark` class on <html>, set by useTheme (the system's by default) */
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* hover: on touch screens too, as in Tailwind 3 */
 @custom-variant hover (&:hover);
@@ -37,14 +54,39 @@
 @layer base {
   :root {
     --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
+    --foreground: 0 0% 3.9%;
 
-    --border: 214.3 31.8% 91.4%;
+    --secondary: 240 4.8% 95.9%;
+    --secondary-foreground: 240 5.9% 10%;
+    --muted: 0 0% 96.1%;
+    --muted-foreground: 0 0% 45.1%;
 
-    /* Set for popover */
+    --border: 0 0% 89.8%;
+    --input: 0 0% 89.8%;
+    --ring: 0 0% 63.1%;
+
     --primary: 240 5.9% 10%;
     --primary-foreground: 0 0% 100%;
     --ui-radius: 0.25rem;
+
+    color-scheme: light;
+  }
+
+  .dark {
+    --background: 0 0% 3.9%;
+    --foreground: 0 0% 98%;
+
+    --secondary: 0 0% 14.9%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 0 0% 14.9%;
+    --muted-foreground: 0 0% 63.9%;
+
+    --border: 0 0% 16%;
+    --input: 0 0% 20%;
+    --ring: 0 0% 45%;
+
+    /* Native controls (selects, scrollbars) in dark too */
+    color-scheme: dark;
   }
 
   .ui-blue {
@@ -65,6 +107,13 @@
     --primary: 240 5.9% 10%;
     --primary-foreground: 0 0% 100%;
     --primary-light: 240 5.9% 95%;
+  }
+
+  /* Black on a dark page: its light counterpart */
+  .dark.ui-black {
+    --primary: 0 0% 98%;
+    --primary-foreground: 240 5.9% 10%;
+    --primary-light: 0 0% 98%;
   }
 
   .ui-orange {
@@ -91,7 +140,14 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-sm text-foreground antialiased;
+    /* Barely visible cars and CarCutter marks, as a chat app's wallpaper */
+    background-image: url("./assets/background-pattern.svg");
+    background-size: 56px;
+  }
+
+  .dark body {
+    background-image: url("./assets/background-pattern-dark.svg");
   }
 }
 
@@ -119,4 +175,40 @@
     --cc-webplayer-radius-carrousel: calc(var(--ui-radius) * 0.8);
     --cc-webplayer-radius-gallery: calc(var(--ui-radius) * 0.6);
   }
+}
+
+/* SCROLL FADE: content fading out at a scrolled edge (see SheetBody) */
+
+/* Registered, so the edges animate in and out */
+@property --scroll-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --scroll-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@utility scroll-fade {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--scroll-fade-top),
+    #000 calc(100% - var(--scroll-fade-bottom)),
+    transparent
+  );
+  transition:
+    --scroll-fade-top 150ms ease-out,
+    --scroll-fade-bottom 150ms ease-out;
+}
+
+@utility scroll-fade-top {
+  --scroll-fade-top: 2rem;
+}
+
+@utility scroll-fade-bottom {
+  --scroll-fade-bottom: 2rem;
 }

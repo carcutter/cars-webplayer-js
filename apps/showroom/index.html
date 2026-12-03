@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <title>CarCutter Showroom</title>
+    <!-- The theme before the first paint (no light flash on a dark system), as useTheme then keeps it -->
+    <script>
+      try {
+        var stored = localStorage.getItem("showroom-theme");
+        var dark = stored
+          ? stored === "dark"
+          : matchMedia("(prefers-color-scheme: dark)").matches;
+        if (dark) document.documentElement.classList.add("dark");
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
