@@ -233,10 +233,8 @@ const WebPlayerContainer: React.FC = () => {
     );
   }
 
-  // A new player for each composition: its items, current one and extended
-  // state belong to the previous composition (a cached one shows at once)
   return (
-    <CompositionContextProvider key={compositionUrl} composition={composition}>
+    <CompositionContextProvider composition={composition}>
       <ControlsContextProvider>
         <WebPlayerContent />
       </ControlsContextProvider>

@@ -187,7 +187,21 @@ const ControlsContextProvider: React.FC<React.PropsWithChildren> = ({
 
   const [carrouselItemIndex, setCarrouselItemIndex] = useState(0);
   const [itemIndexCommand, setItemIndexCommand] = useState<number | null>(null);
-  const masterItemIndex = itemIndexCommand ?? carrouselItemIndex;
+
+  // Other items (another composition, categories filter or custom media): back
+  // to the first one, the carrousel too. The index may be past the new end
+  const [itemsOfIndex, setItemsOfIndex] = useState(items);
+  if (items !== itemsOfIndex) {
+    setItemsOfIndex(items);
+    setCarrouselItemIndex(0);
+    setItemIndexCommand(0);
+  }
+
+  // Within the items, for the render that has the new items and the old index
+  const masterItemIndex = Math.min(
+    itemIndexCommand ?? carrouselItemIndex,
+    Math.max(items.length - 1, 0)
+  );
   const currentItem = items[masterItemIndex];
   const currentItemInteraction = itemInteractionList[masterItemIndex];
 

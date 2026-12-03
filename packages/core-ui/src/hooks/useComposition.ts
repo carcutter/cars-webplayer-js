@@ -97,11 +97,18 @@ export const useComposition = (url: string): State => {
       setState({ status: "success", data, isSuccess: true });
 
     const cachedValue = cache.get(url);
-    const loaded = getLoaded(url);
 
-    // Already loaded: set directly
-    if (loaded) {
-      setSuccess(loaded);
+    // Already loaded: returned since the first render (initialState); kept as
+    // it is, rather than set again (a new object: a render for nothing)
+    if (cachedValue && !(cachedValue instanceof Promise)) {
+      setEntry(prev =>
+        prev.url === url && prev.state.data === cachedValue
+          ? prev
+          : {
+              url,
+              state: { status: "success", data: cachedValue, isSuccess: true },
+            }
+      );
       return;
     }
 

@@ -83,6 +83,13 @@ const addPlayer = async (page: Page, name: string) => {
       const url = (event as CustomEvent<string>).detail;
       events.push(`loading:${url.split("/").at(-2)}`);
     });
+    // The indexes of the items shown, apart
+    const items: number[] = [];
+    (window as unknown as { items: number[] }).items = items;
+    document.addEventListener("cc-webplayer:item-change", event => {
+      if (!event.composedPath().includes(player)) return;
+      items.push((event as CustomEvent<{ index: number }>).detail.index);
+    });
     document.addEventListener("cc-webplayer:composition-load-error", event => {
       if (event.composedPath().includes(player)) events.push("error");
     });
@@ -95,6 +102,9 @@ const setUrl = (page: Page, name: string) =>
   page.evaluate(url => {
     document.getElementById("url-test")?.setAttribute("composition-url", url);
   }, compositionUrl(name));
+
+const lastItem = (page: Page) =>
+  page.evaluate(() => (window as unknown as { items: number[] }).items.at(-1));
 
 const events = (page: Page) =>
   page.evaluate(() => (window as unknown as { events: string[] }).events);
@@ -248,12 +258,16 @@ test.describe("A composition URL changed", () => {
     await setUrl(page, "long");
     await expect.poll(() => events(page)).toContain("loaded:long");
 
-    // To the 3rd item of "long", past the end of "short"
+    // To the 3rd item of "long", past the end of "short": the next arrow, at
+    // the middle of the player's right edge
+    await expect.poll(() => lastItem(page)).toBe(0);
     const box = await page.locator("#url-test").boundingBox();
     if (!box) throw new Error("No player");
-    for (let i = 0; i < 2; i++) {
+    for (const index of [1, 2]) {
       await page.mouse.click(box.x + box.width - 24, box.y + box.height / 2);
-      await page.waitForTimeout(400);
+      await expect.poll(() => lastItem(page)).toBe(index);
+      // The carrousel's smooth scroll ends before the next click
+      await page.waitForTimeout(600);
     }
 
     await setUrl(page, "short");
@@ -266,6 +280,8 @@ test.describe("A composition URL changed", () => {
         "loaded:long",
         "loaded:short",
       ]);
+    // Its first item shown
+    await expect.poll(() => lastItem(page)).toBe(0);
     await page.waitForTimeout(SETTLE_MS);
 
     expect(consoleErrors).toEqual([]);
