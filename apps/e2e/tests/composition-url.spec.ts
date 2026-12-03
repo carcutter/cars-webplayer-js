@@ -130,8 +130,19 @@ test.describe("A composition URL changed", () => {
         .poll(() => events(page))
         .toEqual(["loading:old", "loading:new", "loaded:new"]);
 
+      // The old response received by the page (a failed one's body is never
+      // read, so not "requestfinished"), then its handling given frames to
+      // run, before the check
+      const oldResponse = page.waitForResponse(compositionUrl("old"));
       answerOld();
       await oldFulfilled;
+      await oldResponse;
+      await page.evaluate(
+        () =>
+          new Promise(resolve =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve))
+          )
+      );
       await page.waitForTimeout(SETTLE_MS);
 
       expect(await events(page)).toEqual([
