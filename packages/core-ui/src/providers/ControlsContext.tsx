@@ -23,6 +23,7 @@ import { RESIZE_TRANSITION_DURATION } from "../const/browser";
 import { MAX_ZOOM, ZOOM_STEP } from "../const/zoom";
 import { useIntegration } from "../hooks/useIntegration";
 import type { CustomizableItem } from "../types/customizable_item";
+import { getItemKey, isSameList } from "../utils/item";
 import { clamp } from "../utils/math";
 
 import { useCompositionContext } from "./CompositionContext";
@@ -167,14 +168,9 @@ const ControlsContextProvider: React.FC<React.PropsWithChildren> = ({
     return compositionWithCustomItems;
   }, [compositionItems, customMediaList]);
 
-  const [itemInteractionList, setItemInteractionList] = useState<
+  const [itemInteractionListState, setItemInteractionList] = useState<
     ItemInteraction[]
-  >(items.map(() => null));
-
-  useEffect(() => {
-    // Reset interactions when items change
-    setItemInteractionList(items.map(() => null));
-  }, [items]);
+  >(() => items.map(() => null));
 
   const setItemInteraction = useCallback(
     (index: number, value: ItemInteraction) => {
@@ -185,19 +181,96 @@ const ControlsContextProvider: React.FC<React.PropsWithChildren> = ({
     []
   );
 
-  const [carrouselItemIndex, setCarrouselItemIndex] = useState(0);
-  const [itemIndexCommand, setItemIndexCommand] = useState<number | null>(null);
+  const [carrouselItemIndexState, setCarrouselItemIndex] = useState(0);
+  const [itemIndexCommandState, setItemIndexCommand] = useState<number | null>(
+    null
+  );
+  const [specialCommandState, setSpecialCommand] =
+    useState<SpecialCommand | null>(null);
+  const [perSlideHotspotsState, setPerSlideHotspots] = useState<
+    Record<number, boolean>
+  >({});
+  const [shownDetailsState, setShownDetails] = useState<Details | null>(null);
+  const [zoomState, _setZoom] = useState(1);
+
+  // -- Items changed
+  // The state above refers to the items by their index. When they change
+  // (another composition, categories filter, custom medias), it is moved to
+  // the new items in this very render: an index past their end would crash it
+  // and the carrousel. Their keys, rather than the array, tell a change: it is
+  // rebuilt each time a custom media registers again, its items the same
+  const itemKeys = useMemo(() => items.map(getItemKey), [items]);
+  const [keysOfState, setKeysOfState] = useState(itemKeys);
+
+  let itemInteractionList = itemInteractionListState;
+  let carrouselItemIndex = carrouselItemIndexState;
+  let itemIndexCommand = itemIndexCommandState;
+  let specialCommand = specialCommandState;
+  let perSlideHotspots = perSlideHotspotsState;
+  let shownDetails = shownDetailsState;
+  let zoom = zoomState;
+
+  const { effectiveMaxItemsShown } = useIntegration();
+
+  // The last position of the carrousel, as nextItem computes it
+  const getMaxValidIndex = (itemCount: number) => {
+    if (effectiveMaxItemsShown <= 1) {
+      return Math.max(itemCount - 1, 0);
+    }
+    // The extra empty slide when maxItemsShown has a fractional part and the
+    // infinite carrousel is disabled
+    const totalSlides =
+      itemCount +
+      (integration && !infiniteCarrousel && effectiveMaxItemsShown % 1 !== 0
+        ? 1
+        : 0);
+    return Math.max(0, totalSlides - Math.ceil(effectiveMaxItemsShown));
+  };
+
+  if (!isSameList(keysOfState, itemKeys)) {
+    // The item shown stays shown if it is still there, else the first one.
+    // With several items shown, the carrousel goes no further than the
+    // position showing the last ones
+    const shownIndex = itemIndexCommand ?? carrouselItemIndex;
+    const shownKey = keysOfState[shownIndex];
+    const keptIndex = Math.min(
+      itemKeys[shownIndex] === shownKey
+        ? shownIndex
+        : Math.max(itemKeys.indexOf(shownKey), 0),
+      getMaxValidIndex(itemKeys.length)
+    );
+
+    // An element whose index and key are kept is not remounted, so does not
+    // set its interaction again
+    itemInteractionList = itemKeys.map((key, index) =>
+      keysOfState[index] === key
+        ? (itemInteractionListState[index] ?? null)
+        : null
+    );
+    carrouselItemIndex = keptIndex;
+    // No command left running: the carrousel would never finish it
+    itemIndexCommand = null;
+    specialCommand = null;
+    perSlideHotspots = {};
+    shownDetails = null;
+    zoom = 1;
+
+    setKeysOfState(itemKeys);
+    setItemInteractionList(itemInteractionList);
+    setCarrouselItemIndex(carrouselItemIndex);
+    setItemIndexCommand(itemIndexCommand);
+    setSpecialCommand(specialCommand);
+    setPerSlideHotspots(perSlideHotspots);
+    setShownDetails(shownDetails);
+    _setZoom(zoom);
+  }
+
   const masterItemIndex = itemIndexCommand ?? carrouselItemIndex;
   const currentItem = items[masterItemIndex];
   const currentItemInteraction = itemInteractionList[masterItemIndex];
 
-  const [specialCommand, setSpecialCommand] = useState<SpecialCommand | null>(
-    null
-  );
   const isRunningSpecialCommand = !!specialCommand;
   const finishSpecialCommand = useCallback(() => setSpecialCommand(null), []);
-
-  const { effectiveMaxItemsShown } = useIntegration();
 
   const scrollToItemIndex = useCallback(
     (index: number) => {
@@ -455,11 +528,6 @@ const ControlsContextProvider: React.FC<React.PropsWithChildren> = ({
   // Global hotspot state (for integration mode)
   const [showHotspots, setShowHotspots] = useState(true);
 
-  // Per-slide hotspot state (for fullscreen mode)
-  const [perSlideHotspots, setPerSlideHotspots] = useState<
-    Record<number, boolean>
-  >({});
-
   // Get the effective hotspot state for the current item
   const currentItemHotspotsVisible = useMemo(() => {
     if (integration && isFullScreen) {
@@ -574,7 +642,6 @@ const ControlsContextProvider: React.FC<React.PropsWithChildren> = ({
     carrouselItemIndex,
   ]);
 
-  const [shownDetails, setShownDetails] = useState<Details | null>(null);
   const resetShownDetails = useCallback(() => setShownDetails(null), []);
   const isShowingDetails = !!shownDetails;
 
@@ -591,7 +658,6 @@ const ControlsContextProvider: React.FC<React.PropsWithChildren> = ({
         return false;
     }
   }, [currentItem.type, currentItemInteraction]);
-  const [zoom, _setZoom] = useState(1);
   const setZoom = useCallback(
     (setter: React.SetStateAction<number>) => {
       const zoomLevel = typeof setter === "function" ? setter(zoom) : setter;

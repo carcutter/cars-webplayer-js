@@ -177,14 +177,18 @@ test.describe("Custom media attributes", () => {
       .toEqual({
         "m:": expect.any(String),
       });
-    expect((await firstItemTypes(page))["m:"]).not.toBe("custom");
+    const firstType = (await firstItemTypes(page))["m:"];
+    expect(firstType).not.toBe("custom");
 
-    const shownTypes = await page.evaluateHandle(() => {
-      const types: string[] = [];
-      document.addEventListener("m:item-change", event =>
-        types.push((event as CustomEvent).detail.item.type)
-      );
-      return types;
+    const shownItems = await page.evaluateHandle(() => {
+      const items: Array<{ index: number; type: string }> = [];
+      document.addEventListener("m:item-change", event => {
+        const { index, item } = (
+          event as CustomEvent<{ index: number; item: { type: string } }>
+        ).detail;
+        items.push({ index, type: item.type });
+      });
+      return items;
     });
     await page.evaluate(() =>
       document
@@ -194,9 +198,10 @@ test.describe("Custom media attributes", () => {
         .setAttribute("index", "0")
     );
 
+    // The item shown stays shown, moved after the custom media now first
     await expect
-      .poll(() => shownTypes.evaluate(types => types.at(-1)))
-      .toBe("custom");
+      .poll(() => shownItems.evaluate(items => items.at(-1)))
+      .toEqual({ index: 1, type: firstType });
     expect(consoleErrors).toEqual([]);
   });
 });
