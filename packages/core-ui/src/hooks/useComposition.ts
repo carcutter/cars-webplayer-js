@@ -80,6 +80,10 @@ export const useComposition = (url: string) => {
       isSuccess: false,
     });
 
+    // The URL can change before this query answers: its result is then
+    // dropped, or a late answer would replace the current composition
+    let isCurrent = true;
+
     // Run the query: it catches its errors into the state
     void (async function () {
       try {
@@ -108,8 +112,14 @@ export const useComposition = (url: string) => {
           cache.set(url, data);
         }
 
-        setSuccess(data);
+        if (isCurrent) {
+          setSuccess(data);
+        }
       } catch (err) {
+        if (!isCurrent) {
+          return;
+        }
+
         setState({
           status: "error",
           isSuccess: false,
@@ -117,6 +127,10 @@ export const useComposition = (url: string) => {
         });
       }
     })();
+
+    return () => {
+      isCurrent = false;
+    };
   }, [url]);
 
   return state;
