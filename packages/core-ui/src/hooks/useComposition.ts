@@ -140,5 +140,14 @@ export const useComposition = (url: string): State => {
     };
   }, [url]);
 
-  return entry.url === url ? entry.state : PENDING;
+  if (entry.url === url) {
+    return entry.state;
+  }
+
+  // A composition already loaded is returned at once: going back to it
+  // neither shows the loader nor remounts the player
+  const cachedValue = cache.get(url);
+  return cachedValue && !(cachedValue instanceof Promise)
+    ? { status: "success", data: cachedValue, isSuccess: true }
+    : PENDING;
 };

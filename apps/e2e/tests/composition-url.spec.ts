@@ -81,7 +81,7 @@ const events = (page: Page) =>
   page.evaluate(() => (window as unknown as { events: string[] }).events);
 
 /** Long enough for a dropped result to have been shown, had it been kept */
-const SETTLE_MS = 300;
+const SETTLE_MS = 1000;
 
 test.describe("A composition URL changed", () => {
   for (const [name, status] of [
@@ -119,9 +119,13 @@ test.describe("A composition URL changed", () => {
       await page.waitForTimeout(SETTLE_MS);
 
       expect(await events(page)).toEqual(["loaded:new"]);
-      // The browser's own report of the failed request: the case under test
+      // When it fails, the browser's own report of it: the case under test
       expect(
-        consoleErrors.filter(error => !error.includes(`status of ${status}`))
+        status
+          ? consoleErrors.filter(
+              error => !error.includes(`status of ${status}`)
+            )
+          : consoleErrors
       ).toEqual([]);
     });
   }
@@ -143,6 +147,35 @@ test.describe("A composition URL changed", () => {
     await page.waitForTimeout(SETTLE_MS);
 
     expect(await events(page)).toEqual(["loaded:first", "loaded:second"]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("back to one already loaded: emits it again, once", async ({
+    page,
+    consoleErrors,
+  }) => {
+    const demo = await getDemo(page);
+    await serveComposition(page, demo, "first");
+    await serveComposition(page, demo, "second");
+
+    await addPlayer(page, "first");
+    await expect.poll(() => events(page)).toEqual(["loaded:first"]);
+    await setUrl(page, "second");
+    await expect
+      .poll(() => events(page))
+      .toEqual(["loaded:first", "loaded:second"]);
+    // From the cache this time
+    await setUrl(page, "first");
+    await expect
+      .poll(() => events(page))
+      .toEqual(["loaded:first", "loaded:second", "loaded:first"]);
+    await page.waitForTimeout(SETTLE_MS);
+
+    expect(await events(page)).toEqual([
+      "loaded:first",
+      "loaded:second",
+      "loaded:first",
+    ]);
     expect(consoleErrors).toEqual([]);
   });
 });
