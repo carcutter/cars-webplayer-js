@@ -1,79 +1,148 @@
+import type { Page } from "@playwright/test";
+
 import { COMPOSITION_URL } from "@car-cutter/demo";
 
 import { expect, pageUrl, test } from "./fixtures";
 
-/** Two compositions, told apart by their only category */
-const SLOW_URL = "https://compositions.test/slow/composition_v3.json";
-const FAST_URL = "https://compositions.test/fast/composition_v3.json";
+/** Compositions told apart by their only category: the folder's name */
+const compositionUrl = (name: string) =>
+  `https://compositions.test/${name}/composition_v3.json`;
 
-test.describe("A composition URL changed while the previous one loads", () => {
-  test("shows the new composition, not the previous one that answers late", async ({
+type Demo = { categories: Array<{ id: string; title: string }> };
+
+/** The demo composition, fetched once per test */
+const getDemo = async (page: Page) =>
+  (await (await page.request.get(COMPOSITION_URL)).json()) as Demo;
+
+/** Serves `name` as the demo composition with a single category `name` */
+const serveComposition = async (
+  page: Page,
+  demo: Demo,
+  name: string,
+  options: { before?: Promise<void>; status?: number } = {}
+) => {
+  let fulfilled = () => {};
+  const isFulfilled = new Promise<void>(resolve => {
+    fulfilled = resolve;
+  });
+
+  await page.route(compositionUrl(name), async route => {
+    await options.before;
+    await (options.status
+      ? route.fulfill({ status: options.status, body: "" })
+      : route.fulfill({
+          json: {
+            ...demo,
+            categories: [{ ...demo.categories[0], id: name, title: name }],
+          },
+        }));
+    fulfilled();
+  });
+
+  // In an object: an async function returning the promise would await it
+  return { isFulfilled };
+};
+
+/** A player of `name` on the wc demo, its events kept in `window.events` */
+const addPlayer = async (page: Page, name: string) => {
+  await page.goto(pageUrl("wc"));
+  await page.evaluate(url => {
+    const player = document.createElement("cc-webplayer");
+    player.id = "url-test";
+    player.setAttribute("composition-url", url);
+    player.setAttribute("monitoring", "false");
+    player.style.display = "block";
+    player.style.width = "640px";
+
+    // Those of this player only, not of the demo page's own
+    const events: string[] = [];
+    (window as unknown as { events: string[] }).events = events;
+    document.addEventListener("cc-webplayer:composition-loaded", event => {
+      if (!event.composedPath().includes(player)) return;
+      const { categories } = (
+        event as CustomEvent<{ categories: Array<{ id: string }> }>
+      ).detail;
+      events.push(`loaded:${categories[0].id}`);
+    });
+    document.addEventListener("cc-webplayer:composition-load-error", event => {
+      if (event.composedPath().includes(player)) events.push("error");
+    });
+
+    document.body.prepend(player);
+  }, compositionUrl(name));
+};
+
+const setUrl = (page: Page, name: string) =>
+  page.evaluate(url => {
+    document.getElementById("url-test")?.setAttribute("composition-url", url);
+  }, compositionUrl(name));
+
+const events = (page: Page) =>
+  page.evaluate(() => (window as unknown as { events: string[] }).events);
+
+/** Long enough for a dropped result to have been shown, had it been kept */
+const SETTLE_MS = 300;
+
+test.describe("A composition URL changed", () => {
+  for (const [name, status] of [
+    ["answers late", undefined],
+    ["fails late", 500],
+  ] as const) {
+    test(`while the previous one loads: shows the new one when the previous ${name}`, async ({
+      page,
+      consoleErrors,
+    }) => {
+      const demo = await getDemo(page);
+      let answerOld = () => {};
+      const oldAnswers = new Promise<void>(resolve => {
+        answerOld = resolve;
+      });
+      const { isFulfilled: oldFulfilled } = await serveComposition(
+        page,
+        demo,
+        "old",
+        {
+          before: oldAnswers,
+          status,
+        }
+      );
+      await serveComposition(page, demo, "new");
+
+      const oldRequested = page.waitForRequest(compositionUrl("old"));
+      await addPlayer(page, "old");
+      await oldRequested;
+      await setUrl(page, "new");
+      await expect.poll(() => events(page)).toEqual(["loaded:new"]);
+
+      answerOld();
+      await oldFulfilled;
+      await page.waitForTimeout(SETTLE_MS);
+
+      expect(await events(page)).toEqual(["loaded:new"]);
+      // The browser's own report of the failed request: the case under test
+      expect(
+        consoleErrors.filter(error => !error.includes(`status of ${status}`))
+      ).toEqual([]);
+    });
+  }
+
+  test("after the previous one loaded: emits each composition once", async ({
     page,
     consoleErrors,
   }) => {
-    const demo = (await (await page.request.get(COMPOSITION_URL)).json()) as {
-      categories: Array<{ id: string; title: string }>;
-    };
-    const withCategory = (id: string, title: string) => ({
-      ...demo,
-      categories: [{ ...demo.categories[0], id, title }],
-    });
+    const demo = await getDemo(page);
+    await serveComposition(page, demo, "first");
+    await serveComposition(page, demo, "second");
 
-    let answerSlow = () => {};
-    const slowAnswered = new Promise<void>(resolve => {
-      answerSlow = resolve;
-    });
+    await addPlayer(page, "first");
+    await expect.poll(() => events(page)).toEqual(["loaded:first"]);
+    await setUrl(page, "second");
+    await expect
+      .poll(() => events(page))
+      .toEqual(["loaded:first", "loaded:second"]);
+    await page.waitForTimeout(SETTLE_MS);
 
-    await page.route(SLOW_URL, async route => {
-      // Answers once the fast one is shown: the late response of a stale URL
-      await slowAnswered;
-      await route.fulfill({ json: withCategory("slow", "Slow category") });
-    });
-    await page.route(FAST_URL, route =>
-      route.fulfill({ json: withCategory("fast", "Fast category") })
-    );
-
-    await page.goto(pageUrl("wc"));
-    await page.evaluate(
-      ({ slowUrl, fastUrl }) => {
-        const player = document.createElement("cc-webplayer");
-
-        // The compositions this player loaded (not the demo page's own player)
-        const loaded: string[] = [];
-        (window as unknown as { loaded: string[] }).loaded = loaded;
-        document.addEventListener("cc-webplayer:composition-loaded", event => {
-          if (!event.composedPath().includes(player)) return;
-          const { categories } = (
-            event as CustomEvent<{
-              categories: Array<{ id: string }>;
-            }>
-          ).detail;
-          loaded.push(categories[0].id);
-        });
-
-        player.id = "url-test";
-        player.setAttribute("composition-url", slowUrl);
-        player.setAttribute("monitoring", "false");
-        player.style.display = "block";
-        player.style.width = "640px";
-        document.body.prepend(player);
-
-        // Changed before the first URL has answered
-        setTimeout(() => player.setAttribute("composition-url", fastUrl), 100);
-      },
-      { slowUrl: SLOW_URL, fastUrl: FAST_URL }
-    );
-
-    const loaded = () =>
-      page.evaluate(() => (window as unknown as { loaded: string[] }).loaded);
-
-    await expect.poll(loaded).toEqual(["fast"]);
-
-    answerSlow();
-    // Time for the stale response to arrive and, wrongly, be shown
-    await page.waitForTimeout(1000);
-
-    expect(await loaded()).toEqual(["fast"]);
+    expect(await events(page)).toEqual(["loaded:first", "loaded:second"]);
     expect(consoleErrors).toEqual([]);
   });
 });

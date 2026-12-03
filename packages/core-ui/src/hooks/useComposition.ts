@@ -48,13 +48,20 @@ type State =
       error: unknown;
     };
 
-export const useComposition = (url: string) => {
-  const [state, setState] = useState<State>({
-    status: "pending",
-    isSuccess: false,
+const PENDING: State = { status: "pending", isSuccess: false };
+
+export const useComposition = (url: string): State => {
+  // The state is that of a URL: until the effect has run for a new URL, the
+  // previous URL's result must not be returned (it would be shown, and its
+  // events emitted, under the new URL)
+  const [entry, setEntry] = useState<{ url: string; state: State }>({
+    url,
+    state: PENDING,
   });
 
   useEffect(() => {
+    const setState = (state: State) => setEntry({ url, state });
+
     if (!url) {
       setState({
         status: "error",
@@ -133,5 +140,5 @@ export const useComposition = (url: string) => {
     };
   }, [url]);
 
-  return state;
+  return entry.url === url ? entry.state : PENDING;
 };
