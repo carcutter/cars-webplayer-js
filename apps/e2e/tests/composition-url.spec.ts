@@ -8,7 +8,9 @@ import { expect, pageUrl, test } from "./fixtures";
 const compositionUrl = (name: string) =>
   `https://compositions.test/${name}/composition_v3.json`;
 
-type Demo = { categories: Array<{ id: string; title: string }> };
+type Demo = {
+  categories: Array<{ id: string; title: string; items: unknown[] }>;
+};
 
 /** The demo composition, fetched once per test */
 const getDemo = async (page: Page) =>
@@ -19,8 +21,12 @@ const serveComposition = async (
   page: Page,
   demo: Demo,
   name: string,
-  options: { before?: Promise<void>; status?: number } = {}
+  options: { before?: Promise<void>; status?: number; itemCount?: number } = {}
 ) => {
+  // The demo's category of the most items: there are items to go through
+  const category = demo.categories.reduce((most, category) =>
+    category.items.length > most.items.length ? category : most
+  );
   let fulfilled = () => {};
   const isFulfilled = new Promise<void>(resolve => {
     fulfilled = resolve;
@@ -33,7 +39,14 @@ const serveComposition = async (
       : route.fulfill({
           json: {
             ...demo,
-            categories: [{ ...demo.categories[0], id: name, title: name }],
+            categories: [
+              {
+                ...category,
+                id: name,
+                title: name,
+                items: category.items.slice(0, options.itemCount),
+              },
+            ],
           },
         }));
     fulfilled();
@@ -63,6 +76,12 @@ const addPlayer = async (page: Page, name: string) => {
         event as CustomEvent<{ categories: Array<{ id: string }> }>
       ).detail;
       events.push(`loaded:${categories[0].id}`);
+    });
+    document.addEventListener("cc-webplayer:composition-loading", event => {
+      if (!event.composedPath().includes(player)) return;
+      // The composition's folder: compositions.test/<name>/composition_v3.json
+      const url = (event as CustomEvent<string>).detail;
+      events.push(`loading:${url.split("/").at(-2)}`);
     });
     document.addEventListener("cc-webplayer:composition-load-error", event => {
       if (event.composedPath().includes(player)) events.push("error");
@@ -112,13 +131,19 @@ test.describe("A composition URL changed", () => {
       await addPlayer(page, "old");
       await oldRequested;
       await setUrl(page, "new");
-      await expect.poll(() => events(page)).toEqual(["loaded:new"]);
+      await expect
+        .poll(() => events(page))
+        .toEqual(["loading:old", "loading:new", "loaded:new"]);
 
       answerOld();
       await oldFulfilled;
       await page.waitForTimeout(SETTLE_MS);
 
-      expect(await events(page)).toEqual(["loaded:new"]);
+      expect(await events(page)).toEqual([
+        "loading:old",
+        "loading:new",
+        "loaded:new",
+      ]);
       // When it fails, the browser's own report of it: the case under test
       expect(
         status
@@ -139,14 +164,26 @@ test.describe("A composition URL changed", () => {
     await serveComposition(page, demo, "second");
 
     await addPlayer(page, "first");
-    await expect.poll(() => events(page)).toEqual(["loaded:first"]);
+    await expect
+      .poll(() => events(page))
+      .toEqual(["loading:first", "loaded:first"]);
     await setUrl(page, "second");
     await expect
       .poll(() => events(page))
-      .toEqual(["loaded:first", "loaded:second"]);
+      .toEqual([
+        "loading:first",
+        "loaded:first",
+        "loading:second",
+        "loaded:second",
+      ]);
     await page.waitForTimeout(SETTLE_MS);
 
-    expect(await events(page)).toEqual(["loaded:first", "loaded:second"]);
+    expect(await events(page)).toEqual([
+      "loading:first",
+      "loaded:first",
+      "loading:second",
+      "loaded:second",
+    ]);
     expect(consoleErrors).toEqual([]);
   });
 
@@ -159,23 +196,78 @@ test.describe("A composition URL changed", () => {
     await serveComposition(page, demo, "second");
 
     await addPlayer(page, "first");
-    await expect.poll(() => events(page)).toEqual(["loaded:first"]);
+    await expect
+      .poll(() => events(page))
+      .toEqual(["loading:first", "loaded:first"]);
     await setUrl(page, "second");
     await expect
       .poll(() => events(page))
-      .toEqual(["loaded:first", "loaded:second"]);
+      .toEqual([
+        "loading:first",
+        "loaded:first",
+        "loading:second",
+        "loaded:second",
+      ]);
     // From the cache this time
     await setUrl(page, "first");
     await expect
       .poll(() => events(page))
-      .toEqual(["loaded:first", "loaded:second", "loaded:first"]);
+      // No loading: shown at once, from the cache
+      .toEqual([
+        "loading:first",
+        "loaded:first",
+        "loading:second",
+        "loaded:second",
+        "loaded:first",
+      ]);
     await page.waitForTimeout(SETTLE_MS);
 
     expect(await events(page)).toEqual([
+      "loading:first",
       "loaded:first",
+      "loading:second",
       "loaded:second",
       "loaded:first",
     ]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("to a cached shorter one, from an item past its end: shows it", async ({
+    page,
+    consoleErrors,
+  }) => {
+    const demo = await getDemo(page);
+    await serveComposition(page, demo, "short", { itemCount: 1 });
+    await serveComposition(page, demo, "long");
+
+    // "short" loaded first, so that it is in the cache
+    await addPlayer(page, "short");
+    await expect
+      .poll(() => events(page))
+      .toEqual(["loading:short", "loaded:short"]);
+    await setUrl(page, "long");
+    await expect.poll(() => events(page)).toContain("loaded:long");
+
+    // To the 3rd item of "long", past the end of "short"
+    const box = await page.locator("#url-test").boundingBox();
+    if (!box) throw new Error("No player");
+    for (let i = 0; i < 2; i++) {
+      await page.mouse.click(box.x + box.width - 24, box.y + box.height / 2);
+      await page.waitForTimeout(400);
+    }
+
+    await setUrl(page, "short");
+    await expect
+      .poll(() => events(page))
+      .toEqual([
+        "loading:short",
+        "loaded:short",
+        "loading:long",
+        "loaded:long",
+        "loaded:short",
+      ]);
+    await page.waitForTimeout(SETTLE_MS);
+
     expect(consoleErrors).toEqual([]);
   });
 });

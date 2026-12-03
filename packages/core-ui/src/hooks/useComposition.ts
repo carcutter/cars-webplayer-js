@@ -50,17 +50,39 @@ type State =
 
 const PENDING: State = { status: "pending", isSuccess: false };
 
+/** The composition of `url` if it has already loaded */
+const getLoaded = (url: string): Composition | undefined => {
+  const cachedValue = cache.get(url);
+  return cachedValue instanceof Promise ? undefined : cachedValue;
+};
+
+/** The state to show for `url` before its query has run */
+const initialState = (url: string): State => {
+  const loaded = getLoaded(url);
+  return loaded
+    ? { status: "success", data: loaded, isSuccess: true }
+    : PENDING;
+};
+
 export const useComposition = (url: string): State => {
   // The state is that of a URL: until the effect has run for a new URL, the
   // previous URL's result must not be returned (it would be shown, and its
-  // events emitted, under the new URL)
-  const [entry, setEntry] = useState<{ url: string; state: State }>({
+  // events emitted, under the new URL). A composition already loaded is
+  // returned at once: no loader shown for it
+  const [entry, setEntry] = useState<{ url: string; state: State }>(() => ({
     url,
-    state: PENDING,
-  });
+    state: initialState(url),
+  }));
 
   useEffect(() => {
-    const setState = (state: State) => setEntry({ url, state });
+    // The URL can change before this query answers: its result is then
+    // dropped, or a late answer would replace the current composition
+    let isCurrent = true;
+    const setState = (state: State) => {
+      if (isCurrent) {
+        setEntry({ url, state });
+      }
+    };
 
     if (!url) {
       setState({
@@ -75,10 +97,11 @@ export const useComposition = (url: string): State => {
       setState({ status: "success", data, isSuccess: true });
 
     const cachedValue = cache.get(url);
+    const loaded = getLoaded(url);
 
-    // If the cached value is already resolved, set it directly
-    if (cachedValue && !(cachedValue instanceof Promise)) {
-      setSuccess(cachedValue);
+    // Already loaded: set directly
+    if (loaded) {
+      setSuccess(loaded);
       return;
     }
 
@@ -86,10 +109,6 @@ export const useComposition = (url: string): State => {
       status: "fetching",
       isSuccess: false,
     });
-
-    // The URL can change before this query answers: its result is then
-    // dropped, or a late answer would replace the current composition
-    let isCurrent = true;
 
     // Run the query: it catches its errors into the state
     void (async function () {
@@ -119,14 +138,8 @@ export const useComposition = (url: string): State => {
           cache.set(url, data);
         }
 
-        if (isCurrent) {
-          setSuccess(data);
-        }
+        setSuccess(data);
       } catch (err) {
-        if (!isCurrent) {
-          return;
-        }
-
         setState({
           status: "error",
           isSuccess: false,
@@ -140,14 +153,5 @@ export const useComposition = (url: string): State => {
     };
   }, [url]);
 
-  if (entry.url === url) {
-    return entry.state;
-  }
-
-  // A composition already loaded is returned at once: going back to it
-  // neither shows the loader nor remounts the player
-  const cachedValue = cache.get(url);
-  return cachedValue && !(cachedValue instanceof Promise)
-    ? { status: "success", data: cachedValue, isSuccess: true }
-    : PENDING;
+  return entry.url === url ? entry.state : initialState(url);
 };
