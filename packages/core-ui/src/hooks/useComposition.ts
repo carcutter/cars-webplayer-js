@@ -48,13 +48,42 @@ type State =
       error: unknown;
     };
 
-export const useComposition = (url: string) => {
-  const [state, setState] = useState<State>({
-    status: "pending",
-    isSuccess: false,
-  });
+const PENDING: State = { status: "pending", isSuccess: false };
+
+/** The composition of `url` if it has already loaded */
+const getLoaded = (url: string): Composition | undefined => {
+  const cachedValue = cache.get(url);
+  return cachedValue instanceof Promise ? undefined : cachedValue;
+};
+
+/** The state to show for `url` before its query has run */
+const initialState = (url: string): State => {
+  const loaded = getLoaded(url);
+  return loaded
+    ? { status: "success", data: loaded, isSuccess: true }
+    : PENDING;
+};
+
+export const useComposition = (url: string): State => {
+  // The state is that of a URL: until the effect has run for a new URL, the
+  // previous URL's result must not be returned (it would be shown, and its
+  // events emitted, under the new URL). A composition already loaded is
+  // returned at once: no loader shown for it
+  const [entry, setEntry] = useState<{ url: string; state: State }>(() => ({
+    url,
+    state: initialState(url),
+  }));
 
   useEffect(() => {
+    // The URL can change before this query answers: its result is then
+    // dropped, or a late answer would replace the current composition
+    let isCurrent = true;
+    const setState = (state: State) => {
+      if (isCurrent) {
+        setEntry({ url, state });
+      }
+    };
+
     if (!url) {
       setState({
         status: "error",
@@ -69,9 +98,14 @@ export const useComposition = (url: string) => {
 
     const cachedValue = cache.get(url);
 
-    // If the cached value is already resolved, set it directly
+    // Already loaded: returned since the first render (initialState); kept as
+    // it is, rather than set again (a new object: a render for nothing)
     if (cachedValue && !(cachedValue instanceof Promise)) {
-      setSuccess(cachedValue);
+      setEntry(prev =>
+        prev.url === url && prev.state.data === cachedValue
+          ? prev
+          : { url, state: initialState(url) }
+      );
       return;
     }
 
@@ -117,7 +151,11 @@ export const useComposition = (url: string) => {
         });
       }
     })();
+
+    return () => {
+      isCurrent = false;
+    };
   }, [url]);
 
-  return state;
+  return entry.url === url ? entry.state : initialState(url);
 };
