@@ -142,7 +142,8 @@ const WebPlayerContent: React.FC<React.PropsWithChildren> = () => {
           // Carrousel Wrapper : Center horizontally and limit width
           ref={wrapperRef}
           className={cn(
-            extendMode && "mx-auto flex min-h-0 w-full max-w-400 justify-center"
+            extendMode &&
+              "mx-auto flex min-h-0 w-full max-w-400 justify-center"
           )}
           style={!integration ? aspectRatioStyle : {}}
         >

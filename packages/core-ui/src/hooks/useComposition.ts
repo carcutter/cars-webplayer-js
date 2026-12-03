@@ -104,10 +104,7 @@ export const useComposition = (url: string): State => {
       setEntry(prev =>
         prev.url === url && prev.state.data === cachedValue
           ? prev
-          : {
-              url,
-              state: { status: "success", data: cachedValue, isSuccess: true },
-            }
+          : { url, state: initialState(url) }
       );
       return;
     }

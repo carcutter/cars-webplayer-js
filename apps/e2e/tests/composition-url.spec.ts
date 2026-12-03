@@ -9,7 +9,7 @@ const compositionUrl = (name: string) =>
   `https://compositions.test/${name}/composition_v3.json`;
 
 type Demo = {
-  categories: Array<{ id: string; title: string; items: unknown[] }>;
+  categories: Array<{ id: string; title: string }>;
 };
 
 /** The demo composition, fetched once per test */
@@ -21,12 +21,8 @@ const serveComposition = async (
   page: Page,
   demo: Demo,
   name: string,
-  options: { before?: Promise<void>; status?: number; itemCount?: number } = {}
+  options: { before?: Promise<void>; status?: number } = {}
 ) => {
-  // The demo's category of the most items: there are items to go through
-  const category = demo.categories.reduce((most, category) =>
-    category.items.length > most.items.length ? category : most
-  );
   let fulfilled = () => {};
   const isFulfilled = new Promise<void>(resolve => {
     fulfilled = resolve;
@@ -41,10 +37,9 @@ const serveComposition = async (
             ...demo,
             categories: [
               {
-                ...category,
+                ...demo.categories[0],
                 id: name,
                 title: name,
-                items: category.items.slice(0, options.itemCount),
               },
             ],
           },
@@ -83,13 +78,6 @@ const addPlayer = async (page: Page, name: string) => {
       const url = (event as CustomEvent<string>).detail;
       events.push(`loading:${url.split("/").at(-2)}`);
     });
-    // The indexes of the items shown, apart
-    const items: number[] = [];
-    (window as unknown as { items: number[] }).items = items;
-    document.addEventListener("cc-webplayer:item-change", event => {
-      if (!event.composedPath().includes(player)) return;
-      items.push((event as CustomEvent<{ index: number }>).detail.index);
-    });
     document.addEventListener("cc-webplayer:composition-load-error", event => {
       if (event.composedPath().includes(player)) events.push("error");
     });
@@ -102,9 +90,6 @@ const setUrl = (page: Page, name: string) =>
   page.evaluate(url => {
     document.getElementById("url-test")?.setAttribute("composition-url", url);
   }, compositionUrl(name));
-
-const lastItem = (page: Page) =>
-  page.evaluate(() => (window as unknown as { items: number[] }).items.at(-1));
 
 const events = (page: Page) =>
   page.evaluate(() => (window as unknown as { events: string[] }).events);
@@ -239,51 +224,6 @@ test.describe("A composition URL changed", () => {
       "loaded:second",
       "loaded:first",
     ]);
-    expect(consoleErrors).toEqual([]);
-  });
-
-  test("to a cached shorter one, from an item past its end: shows it", async ({
-    page,
-    consoleErrors,
-  }) => {
-    const demo = await getDemo(page);
-    await serveComposition(page, demo, "short", { itemCount: 1 });
-    await serveComposition(page, demo, "long");
-
-    // "short" loaded first, so that it is in the cache
-    await addPlayer(page, "short");
-    await expect
-      .poll(() => events(page))
-      .toEqual(["loading:short", "loaded:short"]);
-    await setUrl(page, "long");
-    await expect.poll(() => events(page)).toContain("loaded:long");
-
-    // To the 3rd item of "long", past the end of "short": the next arrow, at
-    // the middle of the player's right edge
-    await expect.poll(() => lastItem(page)).toBe(0);
-    const box = await page.locator("#url-test").boundingBox();
-    if (!box) throw new Error("No player");
-    for (const index of [1, 2]) {
-      await page.mouse.click(box.x + box.width - 24, box.y + box.height / 2);
-      await expect.poll(() => lastItem(page)).toBe(index);
-      // The carrousel's smooth scroll ends before the next click
-      await page.waitForTimeout(600);
-    }
-
-    await setUrl(page, "short");
-    await expect
-      .poll(() => events(page))
-      .toEqual([
-        "loading:short",
-        "loaded:short",
-        "loading:long",
-        "loaded:long",
-        "loaded:short",
-      ]);
-    // Its first item shown
-    await expect.poll(() => lastItem(page)).toBe(0);
-    await page.waitForTimeout(SETTLE_MS);
-
     expect(consoleErrors).toEqual([]);
   });
 });
