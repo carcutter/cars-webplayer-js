@@ -7,7 +7,8 @@
   "scripts": {
     "e2e": "playwright test --project=demos",
     "e2e:cdn": "playwright test --project=cdn",
-    "lint": "tsc --noEmit -p ."
+    "lint": "tsc --noEmit -p .",
+    "docs:screenshots": "playwright test -c playwright.docs.config.ts"
   },
   "dependencies": {
     "@car-cutter/demo": "workspace:^"
@@ -15,6 +16,7 @@
   "devDependencies": {
     "@playwright/test": "^1.64.1",
     "@types/node": "^22",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "sharp": "^0.35.5"
   }
 }
