@@ -41,13 +41,39 @@ export function stageUrl(
   return `/?${q}`;
 }
 
-/** Opens the stage and waits for the composition, its first images and fonts. */
+/**
+ * Opens the stage and waits for the composition, its first images and fonts.
+ * Fails if an image did not load: the composition event reports the composition,
+ * not its photos, and a shot of a broken photo must not reach the docs. The
+ * player's shadow root is closed, so the check reads the network: any image
+ * answered with an error, or failed, counts (a request the player cancelled doesn't).
+ */
 export async function openStage(page: Page, url: string) {
+  const failed: string[] = [];
+  page.on("response", response => {
+    if (
+      response.request().resourceType() === "image" &&
+      response.status() >= 400
+    ) {
+      failed.push(`${response.status()} ${response.url()}`);
+    }
+  });
+  page.on("requestfailed", request => {
+    const error = request.failure()?.errorText ?? "";
+    if (request.resourceType() === "image" && !error.includes("ERR_ABORTED")) {
+      failed.push(`${error} ${request.url()}`);
+    }
+  });
   await page.goto(url);
   await page.locator("body[data-loaded]").waitFor();
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(800);
+  if (failed.length) {
+    throw new Error(
+      `Images did not load, no shot taken:\n${failed.join("\n")}`
+    );
+  }
 }
 
 /** Moves the pointer where it hovers nothing, so no control shows its hover state. */
@@ -72,9 +98,10 @@ export async function shot(
     await page.waitForTimeout(250);
     if (prepare) await prepare();
     const target = page.locator("cc-webplayer");
+    // Animations off: the hotspots pulse forever, and a shot must not depend on when it was taken
     const png = fullPage
-      ? await page.screenshot({ fullPage: true })
-      : await target.screenshot();
+      ? await page.screenshot({ fullPage: true, animations: "disabled" })
+      : await target.screenshot({ animations: "disabled" });
     const file = path.join(OUT, "screenshots", `${name}-${colorScheme}.webp`);
     mkdirSync(path.dirname(file), { recursive: true });
     const image = sharp(png);
