@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>WebPlayer docs stage</title>
+    <!--
+      The page the docs screenshots are taken on: one player, on a plain page that
+      follows the colour scheme, set up from the query string.
+        ?width=960            container width in px (default: 100%)
+        &vars=--cc-webplayer-primary:8 77% 47%;--cc-webplayer-radius-ui:0px
+        &<attribute>=<value>  any player attribute, e.g. permanent-gallery=true
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        background: #fff;
+        font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #0b0b0c;
+        }
+      }
+      #stage {
+        margin: 0 auto;
+      }
+      cc-webplayer {
+        display: block;
+      }
+    </style>
+    <script src="/bundle.js"></script>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const stage = document.getElementById("stage");
+      const width = params.get("width");
+      if (width) stage.style.width = `${width}px`;
+      const player = document.createElement("cc-webplayer");
+      player.setAttribute(
+        "composition-url",
+        "https://cdn.car-cutter.com/libs/web-player/v3/demos/composition_v3.json"
+      );
+      // Nothing from the screenshots reaches the monitoring service.
+      player.setAttribute("monitoring", "false");
+      player.setAttribute("analytics-dry-run", "true");
+      for (const [key, value] of params) {
+        if (key === "width") continue;
+        if (key === "vars") {
+          for (const decl of value.split(";").filter(Boolean)) {
+            const at = decl.indexOf(":");
+            player.style.setProperty(
+              decl.slice(0, at).trim(),
+              decl.slice(at + 1).trim()
+            );
+          }
+          continue;
+        }
+        player.setAttribute(key, value);
+      }
+      player.addEventListener("cc-webplayer:composition-loaded", () =>
+        document.body.setAttribute("data-loaded", "")
+      );
+      stage.append(player);
+    </script>
+  </body>
+</html>
