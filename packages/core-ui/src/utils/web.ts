@@ -44,3 +44,25 @@ export function getWebPlayerHost(element: Element | null): Element | null {
 
   return host?.localName === WEB_PLAYER_WC_TAG ? host : null;
 }
+
+/**
+ * Whether an `<img>` displays one of the srcSet candidates of its current
+ * `src`/`srcset`: not the image of a previous src (kept by the browser while
+ * the new one loads), nor a broken image. A failed bigger candidate keeps the
+ * smaller one displayed, so it is still true then.
+ *
+ * NOTE: Expects CdnImage's srcSet: "<url> <width>w" candidates, comma-separated
+ */
+export function isShowingOwnSrcSetCandidate(img: HTMLImageElement): boolean {
+  return (
+    img.naturalWidth > 0 &&
+    img.srcset.split(/\s+\d+w(?:,|$)/).some(candidate => {
+      const url = candidate.trim();
+      try {
+        return !!url && new URL(url, img.baseURI).href === img.currentSrc;
+      } catch {
+        return false;
+      }
+    })
+  );
+}

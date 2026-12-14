@@ -10,6 +10,7 @@ import { getThemeConfig } from "../../../theme-config";
 import { CustomizableItem } from "../../../types/customizable_item";
 import { clamp } from "../../../utils/math";
 import { cn } from "../../../utils/style";
+import { isShowingOwnSrcSetCandidate } from "../../../utils/web";
 import CdnImage from "../../atoms/CdnImage";
 import Exterior360PlayIcon from "../../icons/Exterior360PlayIcon";
 import ThreeSixtyIcon from "../../icons/ThreeSixtyIcon";
@@ -17,6 +18,7 @@ import ErrorTemplate from "../../template/ErrorTemplate";
 import Button from "../../ui/Button";
 import Hotspot from "../Hotspot";
 
+import FramePreloader from "./FramePreloader";
 import ImageElement from "./ImageElement";
 
 const AUTO_SPIN_DELAY = 750;
@@ -57,6 +59,14 @@ const NextGenThreeSixtyElementInteractive: React.FC<
 
   const disableSpin = isZooming || isShowingDetails || !!hidden; // We do not want to do anything while zooming, showing a detail image, or while hidden
 
+  // - Single flipbook <img> element ref for imperative src swapping
+  //   (no src in JSX: it is only set imperatively, by onFrameLoad & showFrame)
+  const flipbookImgRef = useRef<HTMLImageElement>(null);
+
+  // - Frame index: ref for imperative updates during spin, state for resting ImageElement
+  const imageIndexRef = useRef(0);
+  const [restingImageIndex, setRestingImageIndex] = useState(0);
+
   // - Track frame loading for pre-mount preloading
   const loadedCountRef = useRef(0);
   const allFramesLoadedRef = useRef(false);
@@ -67,6 +77,17 @@ const NextGenThreeSixtyElementInteractive: React.FC<
       // switches srcSet candidates (e.g. on viewport/DPR changes), so only
       // count this frame the first time we see a resolved URL for its slot.
       const resolvedUrl = imgEl.currentSrc || imgEl.src;
+
+      // Keep the displayed flipbook frame on its latest resolved URL
+      const flipbookImg = flipbookImgRef.current;
+      if (
+        index === imageIndexRef.current &&
+        flipbookImg &&
+        flipbookImg.src !== resolvedUrl
+      ) {
+        flipbookImg.src = resolvedUrl;
+      }
+
       const previousUrl = resolvedFrameUrls.current[index];
       if (previousUrl === resolvedUrl) {
         return;
@@ -99,18 +120,11 @@ const NextGenThreeSixtyElementInteractive: React.FC<
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  // - Single flipbook <img> element ref for imperative src swapping
-  const flipbookImgRef = useRef<HTMLImageElement>(null);
-
   // - Per-frame hotspot group refs for imperative visibility toggling.
   //   This mirrors the flipbook pattern: hotspots for all frames are mounted
   //   once, and only display:none/block is flipped per frame swap to avoid
   //   any React re-renders during spin.
   const hotspotGroupRefs = useRef<(HTMLDivElement | null)[]>([]);
-
-  // - Frame index: ref for imperative updates during spin, state for resting ImageElement
-  const imageIndexRef = useRef(0);
-  const [restingImageIndex, setRestingImageIndex] = useState(0);
 
   const length = images.length;
 
@@ -212,13 +226,82 @@ const NextGenThreeSixtyElementInteractive: React.FC<
     showFrame((imageIndexRef.current - 1 + length) % length);
   }, [length, showFrame]);
 
-  // Track whether the user is actively spinning (drag/touch/inertia/demo) to hide ImageElement overlay
-  const [isSpinActive, setIsSpinActive] = useState(false);
+  // Spin phase (one state rather than two flags, for fewer renders on React 16/17):
+  // - "spinning": drag/touch/inertia/demo, the flipbook is in front and the hotspots are not interactive
+  // - "settling": the spin ended, the flipbook stays in front until the resting image has loaded
+  // - "idle": the resting ImageElement is shown
+  const [spinPhase, setSpinPhase] = useState<"idle" | "spinning" | "settling">(
+    "idle"
+  );
+  const isSpinActive = spinPhase !== "idle";
+  const isSpinning = spinPhase === "spinning";
+
+  // Set when the component unmounts, before the spin effect's cleanup runs
+  // (cleanups run in declaration order), to skip state updates on unmount
+  const isUnmountingRef = useRef(false);
+  useEffect(() => {
+    isUnmountingRef.current = false;
+    return () => {
+      isUnmountingRef.current = true;
+    };
+  }, []);
 
   // - Sync resting frame when spin ends (single React render for ImageElement hotspots)
+  // NOTE: The resting ImageElement picks its own srcSet candidate, which can be
+  //       bigger than the preloaded frames (e.g. in fullscreen) and not loaded
+  //       yet. Until it is, its <img> keeps showing the previous resting frame,
+  //       so the flipbook stays in front until the new frame has loaded.
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+  const restingImageIndexRef = useRef(0);
+  // src of the last image the resting ImageElement finished loading
+  const settledRestingSrcRef = useRef<string | null>(null);
+  const isSpinningRef = useRef(false);
+
+  const isRestingImageSettled = () =>
+    settledRestingSrcRef.current ===
+    (imagesRef.current[restingImageIndexRef.current] ?? imagesRef.current[0])
+      ?.src;
+
   const syncRestingFrame = useCallback(() => {
-    setRestingImageIndex(imageIndexRef.current);
-    setIsSpinActive(false);
+    const wasSpinning = isSpinningRef.current;
+    isSpinningRef.current = false;
+
+    const index = imageIndexRef.current;
+    if (index !== restingImageIndexRef.current) {
+      restingImageIndexRef.current = index;
+      setRestingImageIndex(index);
+    } else if (!wasSpinning) {
+      // A press without spin (e.g. a click on a hotspot) changes nothing
+      return;
+    }
+
+    setSpinPhase(isRestingImageSettled() ? "idle" : "settling");
+  }, []);
+
+  // On load or error: the resting frame is displayed once the <img> shows one
+  // of the srcSet candidates of its current src. Not on a late event of the
+  // previous src, nor on a broken image, but yes when only a bigger candidate
+  // failed (the browser keeps displaying the smaller one)
+  const onRestingImageEvent = useCallback(
+    (e: React.SyntheticEvent<HTMLImageElement>) => {
+      const img = e.currentTarget;
+
+      if (!isShowingOwnSrcSetCandidate(img)) {
+        return;
+      }
+
+      settledRestingSrcRef.current = img.getAttribute("src");
+      if (!isSpinningRef.current && isRestingImageSettled()) {
+        setSpinPhase("idle");
+      }
+    },
+    []
+  );
+
+  const startSpin = useCallback(() => {
+    isSpinningRef.current = true;
+    setSpinPhase("spinning");
   }, []);
 
   // - Value refs
@@ -266,7 +349,7 @@ const NextGenThreeSixtyElementInteractive: React.FC<
     // -- Auto-spin
     if (playDemoSpinRef.current) {
       playDemoSpinRef.current = false;
-      setIsSpinActive(true);
+      startSpin();
 
       demoSpinTimeout.current = setTimeout(() => {
         const startTime = Date.now();
@@ -374,11 +457,7 @@ const NextGenThreeSixtyElementInteractive: React.FC<
           }
 
           if (Math.abs(walkX) >= dragStepPx) {
-            if (walkX > 0 !== reverse360) {
-              displayNextImage();
-            } else {
-              displayPreviousImage();
-            }
+            showDraggedFrame(walkX);
 
             walkX = 0;
           }
@@ -392,6 +471,23 @@ const NextGenThreeSixtyElementInteractive: React.FC<
       };
 
       applyInertia();
+    };
+
+    // The spin starts at the first frame change of a drag (or of its inertia),
+    // not on the press:
+    // a press without move (e.g. a click on a hotspot) keeps the hotspots
+    // interactive and the resting image shown
+    const showDraggedFrame = (walkX: number) => {
+      if (!isSpinningRef.current) {
+        startSpin();
+      }
+
+      // XOR operation to reverse the logic
+      if (walkX > 0 !== reverse360) {
+        displayNextImage();
+      } else {
+        displayPreviousImage();
+      }
     };
 
     // -- Mouse events
@@ -416,7 +512,6 @@ const NextGenThreeSixtyElementInteractive: React.FC<
       // Cancel any ongoing inertia animation
       cancelAnimation();
       isGrabbing = true;
-      setIsSpinActive(true);
       applyGrabbingCursor();
 
       // Take snapshot of the starting state
@@ -448,12 +543,7 @@ const NextGenThreeSixtyElementInteractive: React.FC<
         return;
       }
 
-      // XOR operation to reverse the logic
-      if (walkX > 0 !== reverse360) {
-        displayNextImage();
-      } else {
-        displayPreviousImage();
-      }
+      showDraggedFrame(walkX);
 
       // Reset the starting point to the current position
       spinStartX = x;
@@ -499,7 +589,6 @@ const NextGenThreeSixtyElementInteractive: React.FC<
       // Cancel any ongoing inertia animation
       cancelAnimation();
       isGrabbing = true;
-      setIsSpinActive(true);
       applyGrabbingCursor();
 
       // Take snapshot of the starting state
@@ -542,12 +631,7 @@ const NextGenThreeSixtyElementInteractive: React.FC<
         return;
       }
 
-      // XOR operation to reverse the logic
-      if (walkX > 0 !== reverse360) {
-        displayNextImage();
-      } else {
-        displayPreviousImage();
-      }
+      showDraggedFrame(walkX);
 
       // Reset the starting point to the current position
       spinStartX = x;
@@ -586,6 +670,13 @@ const NextGenThreeSixtyElementInteractive: React.FC<
       clearAutoSpinTimeout();
       cancelSpinAnimation();
       applyDefaultCursor();
+
+      // Settle a spin interrupted by a re-run of this effect (zoom, details,
+      // hiding...): its listeners and animation are gone with this cleanup
+      if (isSpinningRef.current && !isUnmountingRef.current) {
+        syncRestingFrame();
+      }
+
       container.removeEventListener("mousedown", onMouseDown);
       document.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("mouseleave", onStopDragging);
@@ -608,26 +699,22 @@ const NextGenThreeSixtyElementInteractive: React.FC<
     reverse360,
     length,
     showFrame,
+    startSpin,
     syncRestingFrame,
   ]);
 
   return (
     <div ref={containerRef} style={hidden ? { position: 'absolute', width: '100%', height: '100%', opacity: 0, pointerEvents: 'none' } : undefined}>
-      {/* Hidden CdnImage elements for preloading via srcSet (only during loading phase).
-          Their onLoad captures currentSrc into resolvedFrameUrls. */}
-      {!allFramesLoadedRef.current && (
-        <div style={{ position: 'absolute', width: 0, height: 0, overflow: 'hidden', opacity: 0 }}>
-          {images.map((image, i) => (
-            <CdnImage
-              key={image.src}
-              src={image.src}
-              className="size-full object-cover"
-              onLoad={(e) => onFrameLoad(i, e.currentTarget)}
-              onError={() => onFrameError?.()}
-            />
-          ))}
-        </div>
-      )}
+      {/* Frame preloader. It stays mounted after the loading phase so that,
+          when the player gets bigger (e.g. fullscreen), the browser picks
+          bigger srcSet candidates and the flipbook spins with them instead of
+          the frames of the smaller size. */}
+      <FramePreloader
+        images={images}
+        onFrameLoad={onFrameLoad}
+        onFrameError={onFrameError}
+        resolvedFrameUrls={resolvedFrameUrls}
+      />
       {/* Touch-event target for drag-to-spin (mouse drag is handled on the container). */}
       <div ref={scrollerRef}>
         <div className="sticky top-0 left-0">
@@ -635,18 +722,20 @@ const NextGenThreeSixtyElementInteractive: React.FC<
               Uses the resolved currentSrc URLs that match the browser's srcSet cache. */}
           <img
             ref={flipbookImgRef}
-            src={resolvedFrameUrls.current[0] || images[0].src}
             className={cn(
               "pointer-events-none absolute! top-0 left-0 size-full object-cover",
-              isSpinActive ? "z-2" : "-z-10"
+              // Behind the zoomed or detailed image, even before the resting image loaded
+              isSpinActive && !isZooming && !isShowingDetails ? "z-2" : "-z-10"
             )}
             alt=""
           />
           <ImageElement
-            {...images[restingImageIndex]}
+            {...(images[restingImageIndex] ?? images[0])}
             onlyPreload={onlyPreload}
             itemIndex={-1}
             suppressHotspots
+            onLoad={onRestingImageEvent}
+            onError={onRestingImageEvent}
           />
           {/* Per-frame hotspot overlay.
               All frames' hotspots are mounted once; only display:none/block is
@@ -660,7 +749,7 @@ const NextGenThreeSixtyElementInteractive: React.FC<
             <div
               className={cn(
                 "absolute inset-0 z-3",
-                isSpinActive ? "pointer-events-none" : "pointer-events-auto"
+                isSpinning ? "pointer-events-none" : "pointer-events-auto"
               )}
               // Establish a container-query context so the hotspots' responsive
               // `cqw`-based sizing resolves against the player's content width
