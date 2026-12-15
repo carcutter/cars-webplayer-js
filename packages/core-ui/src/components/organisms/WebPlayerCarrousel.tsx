@@ -6,6 +6,7 @@ import { useCompositionContext } from "../../providers/CompositionContext";
 import { useControlsContext } from "../../providers/ControlsContext";
 import { useGlobalContext } from "../../providers/GlobalContext";
 import { easeOut } from "../../utils/animation";
+import { getItemKey } from "../../utils/item";
 import { clamp, lerp } from "../../utils/math";
 import { cn } from "../../utils/style";
 import WebPlayerElement from "../molecules/WebPlayerElement";
@@ -270,6 +271,24 @@ const WebPlayerCarrousel: React.FC<Props> = ({ className = "" }) => {
       document.removeEventListener("fullscreenchange", onResize);
     };
   }, [resizeTransitionTimeout]);
+
+  // -- Other items: to the index ControlsContext moved to, at once. A smooth
+  // scroll still running towards a previous item is stopped, or it would end
+  // there. Their keys, as in ControlsContext: the array is rebuilt each time a
+  // custom media registers again, its items the same
+  const itemsSignature = useMemo(
+    () => JSON.stringify(items.map(getItemKey)),
+    [items]
+  );
+  const scrolledItemsSignature = useRef(itemsSignature);
+  useEffect(() => {
+    if (scrolledItemsSignature.current === itemsSignature) {
+      return;
+    }
+    scrolledItemsSignature.current = itemsSignature;
+
+    scrollToIndex(carrouselItemIndex, "instant");
+  }, [carrouselItemIndex, itemsSignature, scrollToIndex]);
 
   // -- Update the scroll when the layout changes
   // 1) when the user changes the category (need to reset the first index)
@@ -600,30 +619,9 @@ const WebPlayerCarrousel: React.FC<Props> = ({ className = "" }) => {
                 expandedPreloadRange - (items.length - carrouselItemIndex);
           }
 
-          const key = (() => {
-            let imgSrc: string;
-            switch (item.type) {
-              case "360":
-                imgSrc = item.images[0].src;
-                break;
-              case "interior-360":
-                imgSrc = item.poster ?? "interior-360";
-                break;
-              case "image":
-                imgSrc = item.src;
-                break;
-              case "video":
-                imgSrc = item.poster ?? "video";
-                break;
-              case "custom":
-                imgSrc = "custom";
-                break;
-              default:
-                imgSrc = "unknown";
-            }
-
-            return `${index}_${imgSrc}`;
-          })();
+          // ControlsContext keeps the interaction of an item whose index and
+          // key are kept: its element, not remounted, does not set it again
+          const key = `${index}_${getItemKey(item)}`;
 
           return (
             <div
