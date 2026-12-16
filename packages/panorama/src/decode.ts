@@ -38,7 +38,9 @@ export async function decodeParts(
 ): Promise<{ parts: TexImageSource[]; release: () => void }> {
   const source = await decode(image);
   const count = source.width > maxSize ? 2 : 1;
-  const width = Math.floor(source.width / count);
+  // Halves of an odd width overlap by a column: equal, and none is lost
+  const width = Math.ceil(source.width / count);
+  const left = (index: number) => index * (source.width - width);
   const { height } = source;
   const scale = Math.min(1, maxSize / width, maxSize / height);
 
@@ -48,7 +50,7 @@ export async function decodeParts(
   } else if (scale === 1 && isBitmap(source)) {
     parts = await Promise.all(
       [0, 1].map(index =>
-        createImageBitmap(source, index * width, 0, width, height)
+        createImageBitmap(source, left(index), 0, width, height)
       )
     );
     source.close();
@@ -61,7 +63,7 @@ export async function decodeParts(
         .getContext("2d")!
         .drawImage(
           source,
-          index * width,
+          left(index),
           0,
           width,
           height,

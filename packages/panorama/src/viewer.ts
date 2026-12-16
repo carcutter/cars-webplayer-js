@@ -201,6 +201,15 @@ export function createPanoramaViewer(
     latestInteraction = now;
   };
 
+  // One finger drags, two pinch
+  const startTouches = (touches: Point[]) => {
+    const isPinch = touches.length === 2;
+    if (isPinch) {
+      pinchDistance = distance(touches);
+    }
+    startInteraction(isPinch ? midpoint(touches) : touches[0]);
+  };
+
   const detachControls = attachControls(canvas, {
     isEnabled: () => isLoaded,
     onMouseDown(point) {
@@ -218,13 +227,7 @@ export function createPanoramaViewer(
       canvas.style.cursor = "grab";
     },
     // The center of two fingers, which pinch
-    onTouchStart(touches) {
-      const isPinch = touches.length === 2;
-      if (isPinch) {
-        pinchDistance = distance(touches);
-      }
-      startInteraction(isPinch ? midpoint(touches) : touches[0]);
-    },
+    onTouchStart: startTouches,
     onTouchMove(touches) {
       latestInteraction = performance.now();
       if (!isInteracting) return;
@@ -244,9 +247,14 @@ export function createPanoramaViewer(
         )
       );
     },
-    onTouchEnd() {
-      endInteraction(TOUCH_RELEASE_PAUSE);
+    onTouchEnd(touches) {
       pinchDistance = -1;
+      // A finger left: the drag (or the pinch) goes on from where they are
+      if (touches.length > 0) {
+        startTouches(touches);
+      } else {
+        endInteraction(TOUCH_RELEASE_PAUSE);
+      }
     },
     // Zoomed at once, then by inertia
     onWheel({ wheelDeltaY, wheelDelta, detail }) {
@@ -379,6 +387,8 @@ export function createPanoramaViewer(
     event.preventDefault();
     setLoaded(false);
     isInteracting = false;
+    // Their keyup may come while lost, unheard
+    motion.keys.fill(false);
     renderer = null;
     // Chrome doesn't restore the contexts dropped past its limit; mobile
     // browsers restore those of a hidden page once it shows again: the wait

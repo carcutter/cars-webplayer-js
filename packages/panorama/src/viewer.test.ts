@@ -322,7 +322,7 @@ describe("createPanoramaViewer", () => {
       // 100 px at 100 / 360 degrees per pixel
       expect(drawnView().yaw).toBeCloseTo(27.78, 1);
 
-      controls.onTouchEnd();
+      controls.onTouchEnd([]);
       vi.advanceTimersByTime(1000);
       expect(drawnView().yaw).toBeGreaterThan(28);
     });
@@ -358,10 +358,10 @@ describe("createPanoramaViewer", () => {
       const pinched = drawnView().yaw;
       expect(pinched).toBeCloseTo((-100 * 50) / 360);
 
-      // A finger lifted: no pinch until two go down again, the first finger
-      // drags (lifted after a pause: no inertia)
+      // The fingers lifted: no pinch until two go down again, the first
+      // finger drags (lifted after a pause: no inertia)
       vi.advanceTimersByTime(200);
-      controls.onTouchEnd();
+      controls.onTouchEnd([]);
       vi.advanceTimersByTime(1000);
       controls.onTouchStart([{ x: 0, y: 300 }]);
       controls.onTouchMove([
@@ -371,6 +371,21 @@ describe("createPanoramaViewer", () => {
       vi.advanceTimersByTime(16);
       expect(viewer.getHfov()).toBe(50);
       expect(drawnView().yaw).toBe(pinched);
+    });
+
+    it("go on with the finger left after a pinch, from where it is", async () => {
+      const viewer = await loaded();
+      controls.onTouchStart([
+        { x: 300, y: 300 },
+        { x: 500, y: 300 },
+      ]);
+      controls.onTouchEnd([{ x: 500, y: 300 }]);
+      controls.onTouchMove([{ x: 464, y: 300 }]);
+      vi.advanceTimersByTime(16);
+
+      // 36 px at 100 / 360 degrees per pixel, without a jump to the finger
+      expect(drawnView().yaw).toBeCloseTo(10, 1);
+      expect(viewer.getHfov()).toBe(100);
     });
 
     it("zoom with the wheel at once, then by inertia", async () => {
@@ -475,6 +490,21 @@ describe("createPanoramaViewer", () => {
       expect(vi.mocked(downloadImage)).toHaveBeenCalledOnce();
       expect(vi.mocked(decodeParts)).toHaveBeenCalledTimes(2);
       expect(options.onLoad).toHaveBeenCalledOnce();
+    });
+
+    it("forgets the keys held, released maybe while lost", async () => {
+      await loaded();
+      controls.onKey(4, true);
+      vi.advanceTimersByTime(100);
+      lose();
+      canvas().dispatchEvent(new Event("webglcontextrestored"));
+      await vi.waitFor(() => expect(canvas().style.touchAction).toBe("none"));
+      // At rest after the inertia, not turning on
+      vi.advanceTimersByTime(5000);
+      const rested = drawnView().yaw;
+      vi.advanceTimersByTime(1000);
+
+      expect(drawnView().yaw).toBe(rested);
     });
 
     it("drops the image decoded for the lost one", async () => {

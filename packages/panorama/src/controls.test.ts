@@ -118,7 +118,8 @@ describe("attachControls", () => {
     );
     const move = touch("touchmove", [[20, 30]]);
     canvas.dispatchEvent(move);
-    canvas.dispatchEvent(touch("touchend", []));
+    canvas.dispatchEvent(touch("touchend", [[40, 50]]));
+    canvas.dispatchEvent(touch("touchcancel", []));
 
     expect(handlers.onTouchStart).toHaveBeenCalledWith([
       { x: 0, y: 0 },
@@ -126,7 +127,8 @@ describe("attachControls", () => {
     ]);
     expect(handlers.onTouchMove).toHaveBeenCalledWith([{ x: 10, y: 10 }]);
     expect(move.defaultPrevented).toBe(true);
-    expect(handlers.onTouchEnd).toHaveBeenCalled();
+    expect(handlers.onTouchEnd).toHaveBeenNthCalledWith(1, [{ x: 30, y: 30 }]);
+    expect(handlers.onTouchEnd).toHaveBeenNthCalledWith(2, []);
   });
 
   it("reports the legacy wheel events, and the double clicks", () => {

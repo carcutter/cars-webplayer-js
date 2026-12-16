@@ -16,7 +16,8 @@ export type ControlsHandlers = {
   /** The touches on the canvas, after one went down */
   onTouchStart: (touches: Point[]) => void;
   onTouchMove: (touches: Point[]) => void;
-  onTouchEnd: () => void;
+  /** With the touches left, if any */
+  onTouchEnd: (touches: Point[]) => void;
   onWheel: (event: LegacyWheelEvent) => void;
   onDoubleClick: (point: Point) => void;
   /** A key goes down or up: its index (see motion.ts) */
@@ -77,7 +78,7 @@ export function attachControls(
   };
   const onTouchEnd = (event: TouchEvent) => {
     if (!handlers.isEnabled()) return;
-    handlers.onTouchEnd();
+    handlers.onTouchEnd(touches(event));
     keepFromPage(event);
   };
   const onWheel = (event: Event) => {
@@ -109,6 +110,7 @@ export function attachControls(
     [canvas, "touchstart", onTouchStart as EventListener],
     [canvas, "touchmove", onTouchMove as EventListener],
     [canvas, "touchend", onTouchEnd as EventListener],
+    [canvas, "touchcancel", onTouchEnd as EventListener],
     [canvas, "mousewheel", onWheel],
     [canvas, "DOMMouseScroll", onWheel],
     [canvas, "dblclick", onDoubleClick as EventListener],

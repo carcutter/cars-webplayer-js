@@ -85,6 +85,26 @@ describe("decodeParts", () => {
       );
     });
 
+    it("overlaps the halves of an odd width by a column", async () => {
+      stubBitmaps(8191, 4096);
+      await decodeParts(image, 4096);
+
+      expect(vi.mocked(createImageBitmap)).toHaveBeenCalledWith(
+        source,
+        0,
+        0,
+        4096,
+        4096
+      );
+      expect(vi.mocked(createImageBitmap)).toHaveBeenCalledWith(
+        source,
+        4095,
+        0,
+        4096,
+        4096
+      );
+    });
+
     it("scales down halves still too large", async () => {
       stubBitmaps(5888, 2944);
       const { parts, release } = await decodeParts(image, 1024);
