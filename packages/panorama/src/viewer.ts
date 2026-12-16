@@ -250,8 +250,11 @@ export function createPanoramaViewer(
     onTouchEnd(touches) {
       pinchDistance = -1;
       // A finger left: the drag (or the pinch) goes on from where they are
+      // (the time of its last move kept, for the pause before the release)
       if (touches.length > 0) {
+        const lastMove = latestInteraction;
         startTouches(touches);
+        latestInteraction = lastMove;
       } else {
         endInteraction(TOUCH_RELEASE_PAUSE);
       }

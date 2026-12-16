@@ -388,6 +388,28 @@ describe("createPanoramaViewer", () => {
       expect(viewer.getHfov()).toBe(100);
     });
 
+    it("have no inertia, the fingers lifted one by one after a pause", async () => {
+      await loaded();
+      controls.onTouchStart([
+        { x: 300, y: 300 },
+        { x: 500, y: 300 },
+      ]);
+      for (let x = 290; x >= 200; x -= 10) {
+        vi.advanceTimersByTime(16);
+        controls.onTouchMove([
+          { x, y: 300 },
+          { x: x + 200, y: 300 },
+        ]);
+      }
+      vi.advanceTimersByTime(500);
+      const held = drawnView().yaw;
+      controls.onTouchEnd([{ x: 400, y: 300 }]);
+      controls.onTouchEnd([]);
+      vi.advanceTimersByTime(1000);
+
+      expect(drawnView().yaw).toBe(held);
+    });
+
     it("zoom with the wheel at once, then by inertia", async () => {
       const viewer = await loaded();
       controls.onWheel({ wheelDeltaY: 120, wheelDelta: 120 } as never);
