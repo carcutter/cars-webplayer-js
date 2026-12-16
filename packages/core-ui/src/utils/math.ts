@@ -8,7 +8,7 @@ export const lerp = (start: number, end: number, progress: number) =>
 
 export const modulo = (val: number, mod: number) => ((val % mod) + mod) % mod;
 
-export const convertPannellumHfovToBidirectionalSteppedScale = (
+export const convertHfovToSteppedZoom = (
   hfov: number,
   minHfov: number,
   maxHfov: number,

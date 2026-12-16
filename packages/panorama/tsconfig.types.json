@@ -1,0 +1,19 @@
+{
+  // Declarations of this private package, read by the type-check of core-ui
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "composite": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "outDir": "dist/types",
+    "rootDir": "."
+  },
+  "exclude": [
+    "dist",
+    "node_modules",
+    "vitest.config.ts",
+    "**/*.test.ts",
+    "**/*.fixture.ts"
+  ]
+}

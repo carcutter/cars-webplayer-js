@@ -1,11 +1,9 @@
 /* Styles of the WebPlayer, built into dist/style.css (the package's
    "./style.css" export): Tailwind, generating the classes used in this folder
-   only (whatever the working directory of the build), and pannellum's styles.
+   only (whatever the working directory of the build).
    Tailwind's CSS is newer than some browsers using the player: see "Browser
    support" in CONTRIBUTING.md */
 @import "tailwindcss" source(".");
-@import "pannellum-react/es/pannellum/css/pannellum.css";
-@import "pannellum-react/es/pannellum/css/style-textInfo.css";
 
 /* Unused, but found in the code (`!container`) */
 @source not inline("{!,}container");
@@ -162,30 +160,4 @@
   &::-webkit-scrollbar {
     display: none;
   }
-}
-
-/* Hide pannellum controls and about message (after its styles) */
-
-.pnlm-load-button {
-  display: none !important;
-}
-
-.pnlm-load-box {
-  display: none !important;
-}
-
-.pnlm-container {
-  background-image: none !important;
-}
-
-.pnlm-about-msg {
-  width: 0;
-  height: 0;
-  padding: 0;
-  visibility: hidden;
-}
-
-.pnlm-about-msg a {
-  display: none;
-  visibility: hidden;
 }

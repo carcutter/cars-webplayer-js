@@ -4,7 +4,7 @@ Three levels: unit tests per package (Vitest), e2e tests of the demo apps (Playw
 
 ## Unit (Vitest)
 
-- Packages with tests: `demo`, `core-wc`, `core-wc-react-18`, `core-wc-react-16-17`, and every published `webplayer-*` except `script`. `core`, `analytics`, `core-ui` and `webplayer-script` have none: the player's UI is covered by the e2e tests.
+- Packages with tests: `demo`, `panorama` (WebGL through a fake context, `src/gl.fixture.ts`), `core-wc`, `core-wc-react-18`, `core-wc-react-16-17`, and every published `webplayer-*` except `script`. `core`, `analytics`, `core-ui` and `webplayer-script` have none: the player's UI is covered by the e2e tests.
 - Each package has its `vitest.config.ts`: `happy-dom`, v8 coverage with `thresholds: { 100: true }`. A change that leaves a line or branch uncovered fails `pnpm test`.
 - Tests sit next to their source, `src/<name>.test.ts(x)`. Name the behaviour, in the present tense:
   ```ts

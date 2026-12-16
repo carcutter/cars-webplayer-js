@@ -1,0 +1,19 @@
+{
+  "name": "@car-cutter/panorama",
+  "version": "3.3.2",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.types.json",
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@car-cutter/typescript-config": "workspace:^",
+    "@vitest/coverage-v8": "^5.1.0",
+    "happy-dom": "^21.0.4",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.0"
+  }
+}
