@@ -17,7 +17,7 @@
   "dependencies": {
     "@car-cutter/analytics": "workspace:^",
     "@car-cutter/core": "workspace:^",
-    "pannellum-react": "^1.2.4"
+    "@car-cutter/panorama": "workspace:^"
   },
   "peerDependencies": {
     "react": ">=16.8"

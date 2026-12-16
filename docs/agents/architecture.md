@@ -6,9 +6,12 @@
 core ─► analytics ─► core-ui ─► core-wc ─┬─► core-wc-react-18 ─┬─► webplayer-wc (preact) ─► vanilla, vue, angular, script
                                          │                     └─► webplayer-react (React) ─► next
                                          └─► core-wc-react-16-17 ──► webplayer-react/legacy
+panorama ─► core-ui
 ```
 
-The private packages (`core`, `analytics`, `core-ui`, `core-wc*`) are never published: `react-webplayer` and `wc-webplayer` bundle their sources and roll their declarations into their own `.d.ts` (`vite-plugin-dts` `bundledPackages`), each shipping its own copy of the player. The other wrappers depend on one of them, kept external: `next` on `react-webplayer`; `vue`, `angular`, `vanilla` on `wc-webplayer`, which the `script` bundle includes. A fix in core-ui reaches them through a new version of `react-webplayer` or `wc-webplayer`. `next`, `vue` and `vanilla` still inline `@car-cutter/core` (constants, `generateCompositionUrl`): a change of core changes them too.
+`panorama` is the WebGL viewer of the interior 360s (equirectangular images), without framework, used by core-ui's `usePanoramaViewer`.
+
+The private packages (`core`, `analytics`, `panorama`, `core-ui`, `core-wc*`) are never published: `react-webplayer` and `wc-webplayer` bundle their sources and roll their declarations into their own `.d.ts` (`vite-plugin-dts` `bundledPackages`), each shipping its own copy of the player. The other wrappers depend on one of them, kept external: `next` on `react-webplayer`; `vue`, `angular`, `vanilla` on `wc-webplayer`, which the `script` bundle includes. A fix in core-ui reaches them through a new version of `react-webplayer` or `wc-webplayer`. `next`, `vue` and `vanilla` still inline `@car-cutter/core` (constants, `generateCompositionUrl`): a change of core changes them too.
 
 | Package                               | Renders the player with                                                        |
 | ------------------------------------- | ------------------------------------------------------------------------------ |
@@ -44,6 +47,6 @@ The private packages (`core`, `analytics`, `core-ui`, `core-wc*`) are never publ
 
 ## Styles
 
-- `packages/core-ui/src/index.css` is the only stylesheet: the imports of Tailwind (scanning `src/` only) and of pannellum's styles (interior 360s), then the theme, the variants and utilities of the player, and last the overrides of pannellum's styles.
+- `packages/core-ui/src/index.css` is the only stylesheet: the import of Tailwind (scanning `src/` only), then the theme, the variants and utilities of the player.
 - The build of core-ui outputs only `dist/style.css` (`cssOnly` in `packages/core-ui/vite.config.ts`); the wrappers bundle core-ui's TypeScript sources and inline that CSS.
 - `tailwindCompat` (same file) post-processes Tailwind's output: sets Tailwind's variables on every element (a shadow root ignores `@property`), and writes colors with an opacity as `hsl(var(--x) / N%)` instead of `color-mix()`. Browser support: `CONTRIBUTING.md`.

@@ -1,19 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { MAX_HFOV, MIN_HFOV } from "../../../const/pannellum";
+import { MAX_HFOV, MIN_HFOV } from "../../../const/panorama";
 import { MAX_ZOOM, ZOOM_STEP } from "../../../const/zoom";
-import { useLoadingProgress } from "../../../hooks/useLoadingProgress";
-import { usePannellumViewer } from "../../../hooks/usePannellumViewer";
+import { usePanoramaViewer } from "../../../hooks/usePanoramaViewer";
 import { useCompositionContext } from "../../../providers/CompositionContext";
 import { useControlsContext } from "../../../providers/ControlsContext";
 import { useGlobalContext } from "../../../providers/GlobalContext";
 import { getThemeConfig } from "../../../theme-config";
 import { CustomizableItem } from "../../../types/customizable_item";
 import { createThrottleDebounce } from "../../../utils/debounce";
-import {
-  clamp,
-  convertPannellumHfovToBidirectionalSteppedScale,
-} from "../../../utils/math";
+import { clamp, convertHfovToSteppedZoom } from "../../../utils/math";
 import { cn } from "../../../utils/style";
 import Interior360PlayIcon from "../../icons/Interior360PlayIcon";
 import InteriorThreeSixtyIcon from "../../icons/InteriorThreeSixtyIcon";
@@ -22,7 +18,7 @@ import Button from "../../ui/Button";
 
 type InteriorThreeSixtyElementLoadControlsProps = {
   itemIndex: number;
-  isPannellumLoaded: boolean;
+  isViewerLoaded: boolean;
   isLoading: boolean;
   progress: number;
   autoloadInterior360: boolean;
@@ -33,7 +29,7 @@ const InteriorThreeSixtyElementLoadControls: React.FC<
   InteriorThreeSixtyElementLoadControlsProps
 > = ({
   itemIndex,
-  isPannellumLoaded,
+  isViewerLoaded,
   isLoading,
   progress,
   autoloadInterior360,
@@ -76,7 +72,7 @@ const InteriorThreeSixtyElementLoadControls: React.FC<
     emitAnalyticsEventInterior360Play("auto");
   }, [autoloadInterior360, loadScene, emitAnalyticsEventInterior360Play]);
 
-  if (isPannellumLoaded) {
+  if (isViewerLoaded) {
     return null;
   }
 
@@ -144,10 +140,8 @@ const InteriorThreeSixtyElementInteractive: React.FC<
   const { autoLoadInterior360 } = useGlobalContext();
   const { isShowingDetails, zoom, setZoom } = useControlsContext();
   const { aspectRatioStyle } = useCompositionContext();
-  const [progress, isLoading] = useLoadingProgress(src);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const [isPannellumLoaded, setIsPannellumLoaded] = useState(false);
   const [shouldAutoLoad, setShouldAutoLoad] = useState(autoLoadInterior360);
 
   useEffect(() => {
@@ -156,41 +150,27 @@ const InteriorThreeSixtyElementInteractive: React.FC<
     }
   }, [autoLoadInterior360]);
 
-  const onLoad = useCallback(() => {
-    onLoaded?.();
-    setIsPannellumLoaded(true);
-  }, [onLoaded]);
-
-  const onMouse = useCallback((e: Event) => {
-    if (e instanceof MouseEvent && e.button !== 0) return;
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-  }, []);
-
   const loadScene = useCallback(() => {
     setShouldAutoLoad(true);
   }, []);
 
-  const viewerRef = usePannellumViewer(
+  const {
+    viewerRef,
+    progress,
+    isLoading,
+    isLoaded: isViewerLoaded,
+  } = usePanoramaViewer(
     containerRef,
-    { image: src, preview: poster, autoLoad: shouldAutoLoad },
-    {
-      onLoad,
-      onError,
-      onMousedown: onMouse,
-      onMouseup: onMouse,
-      onTouchstart: onMouse,
-      onTouchend: onMouse,
-    }
+    { image: src, autoLoad: shouldAutoLoad },
+    { onLoad: onLoaded, onError }
   );
 
-  // Sync zoom level to pannellum hfov
+  // Sync zoom level to the viewer's hfov
   useEffect(() => {
     if (onlyPreload) return;
 
     const viewer = viewerRef.current;
-    if (!viewer || !isPannellumLoaded) return;
+    if (!viewer || !isViewerLoaded) return;
 
     const minZoom = 1;
     const normalizedZoom = clamp((zoom - minZoom) / (MAX_ZOOM - minZoom), 0, 1);
@@ -200,21 +180,21 @@ const InteriorThreeSixtyElementInteractive: React.FC<
       MAX_HFOV
     );
     viewer.setHfov(newHfov);
-  }, [zoom, isPannellumLoaded, viewerRef, onlyPreload]);
+  }, [zoom, isViewerLoaded, viewerRef, onlyPreload]);
 
   // Set up wheel and double-click zoom handlers (once when panorama loads)
   useEffect(() => {
     if (onlyPreload) return;
 
     const container = containerRef.current;
-    if (!container || !isPannellumLoaded) return;
+    if (!container || !isViewerLoaded) return;
 
     const handleWheel = (event: WheelEvent) => {
       event.preventDefault();
       const viewer = viewerRef.current;
       if (!viewer) return;
 
-      const currentZoom = convertPannellumHfovToBidirectionalSteppedScale(
+      const currentZoom = convertHfovToSteppedZoom(
         viewer.getHfov(),
         MIN_HFOV,
         MAX_HFOV,
@@ -236,7 +216,7 @@ const InteriorThreeSixtyElementInteractive: React.FC<
       const viewer = viewerRef.current;
       if (!viewer) return;
 
-      const toggleZoom = convertPannellumHfovToBidirectionalSteppedScale(
+      const toggleZoom = convertHfovToSteppedZoom(
         viewer.getHfov(),
         MIN_HFOV,
         MAX_HFOV,
@@ -254,7 +234,7 @@ const InteriorThreeSixtyElementInteractive: React.FC<
       container.removeEventListener("wheel", handleWheelThrottled);
       container.removeEventListener("dblclick", handleDblClick);
     };
-  }, [isPannellumLoaded, setZoom, viewerRef, onlyPreload]);
+  }, [isViewerLoaded, setZoom, viewerRef, onlyPreload]);
 
   return (
     <div
@@ -267,9 +247,19 @@ const InteriorThreeSixtyElementInteractive: React.FC<
           isShowingDetails ? "scale-105" : "scale-100"
         )}
       >
-        <div ref={containerRef} className="size-full" />
+        {/* The poster until the viewer draws the panorama over it */}
+        <div
+          ref={containerRef}
+          className="size-full bg-cover bg-center"
+          // A CSS string: JSON's escapes of quotes and backslashes are CSS's
+          style={
+            poster
+              ? { backgroundImage: `url(${JSON.stringify(poster)})` }
+              : undefined
+          }
+        />
         <InteriorThreeSixtyElementLoadControls
-          isPannellumLoaded={isPannellumLoaded}
+          isViewerLoaded={isViewerLoaded}
           isLoading={isLoading}
           progress={progress}
           autoloadInterior360={autoLoadInterior360}

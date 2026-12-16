@@ -38,6 +38,7 @@ pnpm run ci                    # frozen install + syncpack lint + build + lint, 
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/core`                                    | Props, event names, defaults, tags, types shared by everything (private, source)                                                         |
 | `packages/analytics`                               | Analytics ids and event subscription (private)                                                                                           |
+| `packages/panorama`                                | WebGL viewer of the interior 360s, without framework (private, source)                                                                   |
 | `packages/core-ui`                                 | The player: React components, providers, hooks, and its stylesheet `src/index.css` (private; its build is the CSS only)                  |
 | `packages/core-wc`                                 | `createElementClass`: the custom elements, their attributes, the shadow root (private)                                                   |
 | `packages/core-wc-react-18`, `core-wc-react-16-17` | The two React renderers of the elements (private)                                                                                        |
