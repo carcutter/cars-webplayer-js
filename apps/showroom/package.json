@@ -42,7 +42,7 @@
     "i18next-cli": "^1.96.1",
     "tailwindcss": "^4.3.4",
     "typescript": "~6.0.3",
-    "vite": "^8.3.6"
+    "vite": "^8.3.7"
   },
   "browserslist": [
     "defaults"

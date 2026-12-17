@@ -13,6 +13,6 @@
   "devDependencies": {
     "@types/node": "^22",
     "typescript": "~6.0.3",
-    "vite": "^8.3.6"
+    "vite": "^8.3.7"
   }
 }
