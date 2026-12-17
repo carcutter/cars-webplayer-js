@@ -63,7 +63,7 @@
     "next": "16.4.5",
     "rollup-preserve-directives": "^1.1.1",
     "typescript": "~6.0.3",
-    "vite": "^8.3.6",
+    "vite": "^8.3.7",
     "vite-bundle-visualizer": "^1.2.1",
     "vite-plugin-dts": "^5.1.2",
     "vitest": "^5.1.0"
