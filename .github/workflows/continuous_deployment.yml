@@ -22,6 +22,16 @@ jobs:
       - name: Prepare artifacts for release
         uses: ./.github/actions/prepare_release_artifacts
 
+      # The hash a page puts in the integrity attribute of the <script> tag
+      # (Subresource Integrity). The build is reproducible: the bundle the CDN
+      # job builds and uploads is this same file.
+      - name: Compute the SRI hash of the bundle
+        shell: bash
+        run: |
+          SRI="sha384-$(openssl dgst -sha384 -binary "artifacts/bundle-$VERSION.js" | openssl base64 -A)"
+          echo "SRI=$SRI" >> "$GITHUB_ENV"
+          echo "bundle-$VERSION.js: $SRI"
+
       # https://github.com/marketplace/actions/create-release
       - name: Create release on GitHub
         uses: ncipollo/release-action@v1
@@ -44,3 +54,13 @@ jobs:
           generateReleaseNotes: false
           body: |
             **[Changes](https://github.com/carcutter/cars-webplayer-js/commits/${{ env.RELEASE_TAG }})**
+
+            **CDN bundle, pinned with Subresource Integrity:**
+
+            ```html
+            <script
+              src="https://cdn.car-cutter.com/libs/web-player/v3/bundle-${{ env.VERSION }}.js"
+              integrity="${{ env.SRI }}"
+              crossorigin="anonymous"
+            ></script>
+            ```

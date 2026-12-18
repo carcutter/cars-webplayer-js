@@ -85,6 +85,40 @@ jobs:
           cp "artifacts/bundle-$VERSION.js" "artifacts/bundle-react-18.js"
           ls -la artifacts/
 
+      # A published bundle-<version>.js never changes: pages pin it with its
+      # SRI hash (in the release notes), and a different file would stop
+      # loading on them. A rerun with the same build is fine (the build is
+      # reproducible); a different file fails the job before any upload, and
+      # so does a bundle other than the release's.
+      - name: Keep the published bundle of this version unchanged
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The release notes give the SRI hash of the release's bundle: the
+          # CDN must serve that same file
+          gh release download "$RELEASE_TAG" --pattern "bundle-$VERSION.js" --output released.js
+          if ! cmp -s released.js "artifacts/bundle-$VERSION.js"; then
+            echo "::error::The built bundle differs from the bundle of the $RELEASE_TAG release"
+            exit 1
+          fi
+          rm released.js
+
+          URL="https://cdn.car-cutter.com/libs/web-player/v3/bundle-$VERSION.js"
+          CODE=$(curl -s -o published.js -w '%{http_code}' "$URL")
+          case "$CODE" in
+            200)
+              if ! cmp -s published.js "artifacts/bundle-$VERSION.js"; then
+                echo "::error::$URL is already published with other content: release a new version instead"
+                exit 1
+              fi
+              echo "$URL is already published with the same content";;
+            # The bucket answers 403 for a missing object
+            403|404) echo "$URL is not published yet";;
+            *) echo "::error::$URL answered $CODE"; exit 1;;
+          esac
+          rm -f published.js
+
       # https://github.com/marketplace/actions/s3-sync
       - uses: jakejarvis/s3-sync-action@master
         # with:
